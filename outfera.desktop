@@ -1,0 +1,11 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=OutFera Browser
+Comment=Professional Privacy-Centric Web Browser
+Exec=/home/fawwaz/OutFera/venv/bin/python /home/fawwaz/OutFera/main.py
+Path=/home/fawwaz/OutFera/
+Icon=/home/fawwaz/OutFera/Designer.png
+Terminal=false
+Categories=Network;WebBrowser;
+StartupNotify=true

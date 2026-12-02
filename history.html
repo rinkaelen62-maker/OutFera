@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline' qrc:; form-action 'none'">
+    <title>History</title>
+    <script src="qrc:///qtwebchannel/qwebchannel.js"></script>
+    <style>
+        :root {
+            color-scheme: light;
+            --bg: #f5f5f7; --card: #ffffff; --text: #1d1d1f; --muted: #6e6e73;
+            --line: #d2d2d7; --accent: #007aff; --danger: #d70015;
+        }
+        * { box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            background: var(--bg); color: var(--text); margin: 0;
+        }
+        .page { max-width: 760px; margin: 0 auto; padding: 40px 24px; }
+        header { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 20px; }
+        h1 { font-size: 28px; font-weight: 700; letter-spacing: -0.02em; margin: 0; }
+        .btn {
+            border: 0; border-radius: 8px; padding: 8px 14px; font-size: 13px; font-weight: 600;
+            cursor: pointer; background: #e9e9ed; color: var(--text); font-family: inherit;
+        }
+        .btn:hover { background: #dcdce1; }
+        .btn.danger { color: var(--danger); }
+        .btn.armed { background: var(--danger); color: #fff; }
+        #filter {
+            width: 100%; padding: 9px 12px; font-size: 14px; border-radius: 10px; margin-bottom: 16px;
+            border: 1px solid var(--line); background: var(--card); color: var(--text); font-family: inherit;
+        }
+        #filter:focus { outline: none; border-color: var(--accent); }
+        .item {
+            background: var(--card); border: 1px solid var(--line); border-radius: 12px;
+            padding: 12px 14px; margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center; gap: 12px;
+        }
+        .info { min-width: 0; }
+        .title { font-weight: 600; font-size: 14px; color: var(--accent); text-decoration: none; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .url, .time { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .empty { color: var(--muted); text-align: center; margin-top: 48px; }
+    </style>
+</head>
+<body>
+    <div class="page">
+        <header>
+            <h1>History</h1>
+            <button class="btn danger" id="clearBtn" type="button">Clear All</button>
+        </header>
+        <input id="filter" type="search" placeholder="Search history" autocomplete="off">
+        <div id="list"></div>
+        <div class="empty" id="empty" hidden></div>
+    </div>
+
+    <script>
+        var bridge = null;
+        var items = [];
+
+        function connectBridge(callback) {
+            if (typeof QWebChannel === 'undefined' || !window.qt || !qt.webChannelTransport) {
+                callback(null);
+                return;
+            }
+            new QWebChannel(qt.webChannelTransport, function (channel) {
+                callback(channel.objects.pybridge);
+            });
+        }
+
+        function safeUrl(value) {
+            try {
+                var u = new URL(value);
+                return (u.protocol === 'http:' || u.protocol === 'https:') ? u.href : null;
+            } catch (e) {
+                return null;
+            }
+        }
+
+        // Two-step confirmation without pop-up dialogs: click once to arm, click again to confirm.
+        function confirmClick(button, action) {
+            if (button.dataset.armed === '1') {
+                clearTimeout(button._timer);
+                resetButton(button);
+                action();
+                return;
+            }
+            button.dataset.armed = '1';
+            button.dataset.label = button.textContent;
+            button.textContent = 'Click again to confirm';
+            button.classList.add('armed');
+            button._timer = setTimeout(function () { resetButton(button); }, 3000);
+        }
+
+        function resetButton(button) {
+            button.dataset.armed = '0';
+            button.textContent = button.dataset.label || button.textContent;
+            button.classList.remove('armed');
+        }
+
+        function makeItem(item) {
+            var box = document.createElement('div');
+            box.className = 'item';
+
+            var info = document.createElement('div');
+            info.className = 'info';
+
+            var href = safeUrl(item.url);
+            var title = document.createElement(href ? 'a' : 'span');
+            title.className = 'title';
+            if (href) { title.href = href; }
+            title.textContent = String(item.title || item.url);
+            info.appendChild(title);
+
+            var url = document.createElement('div');
+            url.className = 'url';
+            url.textContent = String(item.url);
+            info.appendChild(url);
+
+            var time = document.createElement('div');
+            time.className = 'time';
+            time.textContent = String(item.time || '');
+            info.appendChild(time);
+
+            var remove = document.createElement('button');
+            remove.className = 'btn';
+            remove.type = 'button';
+            remove.textContent = 'Remove';
+            remove.addEventListener('click', function () {
+                bridge.delete_history_item(String(item.url), function () {
+                    items = items.filter(function (x) { return x.url !== item.url; });
+                    render();
+                });
+            });
+
+            box.appendChild(info);
+            box.appendChild(remove);
+            return box;
+        }
+
+        function render() {
+            var list = document.getElementById('list');
+            var empty = document.getElementById('empty');
+            var query = document.getElementById('filter').value.trim().toLowerCase();
+            list.textContent = '';
+
+            var shown = items.filter(function (i) {
+                return !query || String(i.title).toLowerCase().indexOf(query) !== -1
+                              || String(i.url).toLowerCase().indexOf(query) !== -1;
+            });
+            if (shown.length === 0) {
+                empty.hidden = false;
+                empty.textContent = items.length ? 'No matching history.' : 'No history yet.';
+                return;
+            }
+            empty.hidden = true;
+            shown.forEach(function (i) { list.appendChild(makeItem(i)); });
+        }
+
+        function loadHistory() {
+            if (!bridge) { return; }
+            bridge.get_history(function (json) {
+                items = JSON.parse(json);
+                render();
+            });
+        }
+
+        document.getElementById('filter').addEventListener('input', render);
+        document.getElementById('clearBtn').addEventListener('click', function () {
+            var button = this;
+            if (!bridge) { return; }
+            confirmClick(button, function () {
+                bridge.clear_history(function () { items = []; render(); });
+            });
+        });
+        // Refresh when you come back to this tab.
+        document.addEventListener('visibilitychange', function () {
+            if (!document.hidden) { loadHistory(); }
+        });
+
+        connectBridge(function (b) {
+            bridge = b;
+            if (!bridge) {
+                var empty = document.getElementById('empty');
+                empty.hidden = false;
+                empty.textContent = 'History is only available inside OutFera (and not in incognito tabs).';
+                return;
+            }
+            loadHistory();
+        });
+    </script>
+</body>
+</html>

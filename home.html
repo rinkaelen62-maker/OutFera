@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline' qrc:; form-action 'none'">
+    <title>New Tab</title>
+    <script src="qrc:///qtwebchannel/qwebchannel.js"></script>
+    <style>
+        :root {
+            color-scheme: light;
+            --bg: #f5f5f7; --card: #ffffff; --text: #1d1d1f;
+            --muted: #6e6e73; --line: #d2d2d7; --accent: #007aff;
+        }
+        * { box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            background: var(--bg); color: var(--text);
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            min-height: 100vh; margin: 0; padding: 24px; text-align: center;
+        }
+        h1 { font-size: 44px; font-weight: 700; letter-spacing: -0.03em; margin: 0 0 6px; color: var(--accent); }
+        p.tagline { color: var(--muted); margin: 0 0 36px; font-size: 16px; }
+        .grid {
+            display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px;
+            width: 100%; max-width: 640px;
+        }
+        .card {
+            background: var(--card); color: var(--text); text-decoration: none; font-weight: 600; font-size: 14px;
+            padding: 22px 12px; border-radius: 14px; border: 1px solid var(--line);
+            overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+            transition: transform .15s, box-shadow .15s;
+        }
+        .card:hover { transform: translateY(-3px); box-shadow: 0 8px 18px rgba(0, 0, 0, .08); color: var(--accent); }
+        #notice { color: var(--muted); font-size: 13px; margin-top: 24px; }
+    </style>
+</head>
+<body>
+    <h1>OutFera</h1>
+    <p class="tagline">Fast, simple, private browsing.</p>
+    <div class="grid" id="shortcuts-grid"></div>
+    <div id="notice" hidden></div>
+
+    <script>
+        var bridge = null;
+
+        function connectBridge(callback) {
+            if (typeof QWebChannel === 'undefined' || !window.qt || !qt.webChannelTransport) {
+                callback(null);
+                return;
+            }
+            new QWebChannel(qt.webChannelTransport, function (channel) {
+                callback(channel.objects.pybridge);
+            });
+        }
+
+        function safeUrl(value) {
+            try {
+                var u = new URL(value);
+                return (u.protocol === 'http:' || u.protocol === 'https:') ? u.href : null;
+            } catch (e) {
+                return null;
+            }
+        }
+
+        function render(shortcuts) {
+            var grid = document.getElementById('shortcuts-grid');
+            grid.textContent = '';
+            shortcuts.forEach(function (s) {
+                var href = safeUrl(s.url);
+                if (!href) { return; }
+                var card = document.createElement('a');
+                card.className = 'card';
+                card.href = href;
+                card.textContent = s.name;
+                card.title = s.name;
+                grid.appendChild(card);
+            });
+        }
+
+        // Also called by the browser after a shortcut is added or removed.
+        function loadShortcuts() {
+            if (!bridge) { return; }
+            bridge.get_shortcuts(function (json) { render(JSON.parse(json)); });
+        }
+
+        connectBridge(function (b) {
+            bridge = b;
+            if (!bridge) {
+                var notice = document.getElementById('notice');
+                notice.hidden = false;
+                notice.textContent = 'Shortcuts are only available inside OutFera.';
+                return;
+            }
+            loadShortcuts();
+        });
+    </script>
+</body>
+</html>

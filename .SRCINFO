@@ -1,0 +1,18 @@
+pkgbase = outfera-git
+	pkgdesc = A privacy-focused web browser built with PySide6 (latest Git revision)
+	pkgver = 1.0.r3.gde44fcc
+	pkgrel = 1
+	url = https://github.com/rinkaelen62-maker/OutFera
+	arch = any
+	depends = python
+	depends = pyside6
+	depends = qt6-webchannel
+	depends = qt6-webengine
+	optdepends = python-keyring: secure storage for saved passwords
+	optdepends = python-psutil: process memory readings when /proc is unavailable
+	provides = outfera
+	conflicts = outfera
+	source = outfera::git+https://github.com/rinkaelen62-maker/OutFera.git#branch=main
+	sha256sums = SKIP
+
+pkgname = outfera-git

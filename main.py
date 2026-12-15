@@ -6,8 +6,10 @@ sidebar.py and the *.html pages.
 """
 import sys
 
-from PySide6.QtCore import QEvent, Qt, QTimer, QUrl, Signal
-from PySide6.QtGui import QAction, QActionGroup, QCursor, QKeySequence
+from PySide6.QtCore import QEvent, QLineF, QRectF, Qt, QTimer, QUrl, Signal
+from PySide6.QtGui import (
+    QAction, QActionGroup, QColor, QCursor, QKeySequence, QPainter, QPainterPath, QPen, QPixmap,
+)
 from PySide6.QtWebEngineWidgets import QWebEngineView
 from PySide6.QtWidgets import (
     QApplication, QHBoxLayout, QLabel, QLineEdit, QMainWindow, QMenu, QMessageBox,
@@ -67,6 +69,31 @@ QMenu::item { padding: 6px 24px; border-radius: 4px; }
 QMenu::item:selected { background: #007aff; color: #ffffff; }
 QMenu::separator { height: 1px; background: #e5e5ea; margin: 4px 8px; }
 """
+
+
+def _https_lock_icon():
+    pixmap = QPixmap(18, 18)
+    pixmap.fill(Qt.GlobalColor.transparent)
+
+    painter = QPainter(pixmap)
+    painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+    pen = QPen(QColor("#6e6e73"), 1.6)
+    pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+    pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
+    painter.setPen(pen)
+    painter.setBrush(Qt.BrushStyle.NoBrush)
+
+    shackle = QPainterPath()
+    shackle.moveTo(5.5, 8)
+    shackle.lineTo(5.5, 6)
+    shackle.cubicTo(5.5, 1.5, 12.5, 1.5, 12.5, 6)
+    shackle.lineTo(12.5, 8)
+    painter.drawPath(shackle)
+    painter.drawRoundedRect(QRectF(3.5, 8, 11, 8), 1.5, 1.5)
+    painter.drawEllipse(QRectF(8.35, 10.5, 1.3, 1.3))
+    painter.drawLine(QLineF(9, 11.8, 9, 13.4))
+    painter.end()
+    return pixmap
 
 
 class ClickCatcher(QWidget):
@@ -208,6 +235,7 @@ class OutFeraBrowser(QMainWindow):
 
         self.security_label = QLabel()
         self.security_label.setObjectName("securityLabel")
+        self._https_lock_pixmap = _https_lock_icon()
         navbar.addWidget(self.security_label)
 
         self.url_bar = QLineEdit()
@@ -566,13 +594,16 @@ class OutFeraBrowser(QMainWindow):
 
     def _show_security_state(self, state):
         if state == "secure":
-            text, tip, style = "🔒", "The connection is secure (HTTPS).", ""
+            tip = "Connection encrypted with HTTPS. This does not guarantee that the website itself is trustworthy."
+            style = "color: #16803c; font-weight: 600;"
+            self.security_label.setPixmap(self._https_lock_pixmap)
         elif state == "insecure":
-            text, style = "⚠ Not secure", "color: #d70015; font-weight: 600;"
+            text, style = "Not secure", "color: #d70015; font-weight: 600;"
             tip = "This site does not use HTTPS. Others on the network could read or change what you send."
+            self.security_label.setText(text)
         else:
-            text, tip, style = "", "", ""
-        self.security_label.setText(text)
+            tip, style = "", ""
+            self.security_label.clear()
         self.security_label.setToolTip(tip)
         self.security_label.setStyleSheet(style)
 

@@ -22,7 +22,7 @@ INTERNAL_PAGES = {
 
 
 def window_title():
-    return APP_NAME if CHANNEL == "stable" else f"{APP_NAME} {CHANNEL.capitalize()}"
+    return APP_NAME
 
 
 def profile_name():

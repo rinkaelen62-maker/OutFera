@@ -111,14 +111,73 @@ class PerformanceModeUiTests(unittest.TestCase):
         show_message = mock.Mock()
         window = SimpleNamespace(
             services=SimpleNamespace(tabs=tabs, set_performance_mode=set_mode),
+            sleep_timer=mock.Mock(),
             wake_sleeping_tabs=wake,
             show_message=show_message,
         )
+        window.sleep_timer.isActive.return_value = True
+        window._update_sleep_timer = lambda: OutFeraBrowser._update_sleep_timer(window)
 
         OutFeraBrowser.set_performance_mode(window, "Performance")
 
+        window.sleep_timer.stop.assert_called_once_with()
         wake.assert_called_once_with()
         show_message.assert_called_once_with("Performance mode: Performance")
+
+    def test_returning_to_a_sleeping_mode_restarts_the_sleep_timer(self):
+        tabs = SimpleNamespace(mode="Performance")
+
+        def set_mode(mode):
+            tabs.mode = mode
+            return True
+
+        timer = mock.Mock()
+        timer.isActive.return_value = False
+        window = SimpleNamespace(
+            services=SimpleNamespace(tabs=tabs, set_performance_mode=set_mode),
+            sleep_timer=timer,
+            wake_sleeping_tabs=mock.Mock(),
+            show_message=mock.Mock(),
+        )
+        window._update_sleep_timer = lambda: OutFeraBrowser._update_sleep_timer(window)
+
+        OutFeraBrowser.set_performance_mode(window, "Saver")
+
+        timer.start.assert_called_once_with(15000)
+
+    def test_performance_mode_skips_sleep_scans(self):
+        window = SimpleNamespace(
+            services=SimpleNamespace(tabs=SimpleNamespace(mode="Performance")),
+        )
+
+        OutFeraBrowser.check_sleeping_tabs(window)
+
+    def test_tab_tooltip_reads_each_render_process_id_once(self):
+        first = SimpleNamespace()
+        active = SimpleNamespace(title=lambda: "Example", is_incognito=False)
+        tabs = SimpleNamespace(
+            count=lambda: 2,
+            widget=lambda index: (first, active)[index],
+        )
+        report = object()
+        info = object()
+        tab_report = mock.Mock(return_value=report)
+        render_pid = mock.Mock(side_effect=(101, 202))
+        window = SimpleNamespace(
+            tabs=tabs,
+            services=SimpleNamespace(tab_report=tab_report),
+            current_browser=lambda: active,
+            _tab_info=mock.Mock(return_value=info),
+            _render_pid=render_pid,
+        )
+
+        with mock.patch("main.build_tab_tooltip", return_value="tooltip") as build_tooltip:
+            result = OutFeraBrowser.tab_tooltip(window, 1)
+
+        self.assertEqual(result, "tooltip")
+        self.assertEqual(render_pid.call_count, 2)
+        tab_report.assert_called_once_with(info, 202, [101, 202])
+        build_tooltip.assert_called_once_with("Example", False, report)
 
     def test_waking_sleeping_tabs_restores_each_saved_url(self):
         class Browser:

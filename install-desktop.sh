@@ -19,6 +19,8 @@ install -m 644 "$SOURCE_DIR/incognito.html" "$APP_DIR/incognito.html"
 install -m 644 "$SOURCE_DIR/settings.html" "$APP_DIR/settings.html"
 mkdir -p "$APP_DIR/backend"
 cp -R "$SOURCE_DIR/backend/." "$APP_DIR/backend/"
+mkdir -p "$APP_DIR/outfera_ui"
+cp -R "$SOURCE_DIR/outfera_ui/." "$APP_DIR/outfera_ui/"
 mkdir -p "$APP_DIR/wallpapers"
 cp -R "$SOURCE_DIR/wallpapers/." "$APP_DIR/wallpapers/"
 

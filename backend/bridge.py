@@ -90,7 +90,8 @@ class Bridge(QObject):
     def password_status(self):
         if not self._trusted("passwords"):
             return _json({"available": False})
-        return _json({"available": self._services.passwords.available()})
+        message = self._services.passwords.availability_error()
+        return _json({"available": message is None, "message": message})
 
     @Slot(result=str)
     def get_passwords(self):
@@ -109,8 +110,8 @@ class Bridge(QObject):
     def delete_password(self, entry_id):
         if not self._trusted("passwords"):
             return _result(False, "Not allowed.")
-        self._services.passwords.delete(entry_id)
-        return _result(True)
+        ok, error = self._services.passwords.delete(entry_id)
+        return _result(ok, error)
 
     @Slot(str, result=str)
     def copy_password(self, entry_id):

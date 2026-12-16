@@ -1,9 +1,7 @@
 """Right-side settings panel opened from the internal Settings tab."""
-from PySide6.QtCore import Qt, QSize, QRectF, QUrl
-from PySide6.QtGui import QColor, QFontMetrics, QPainter
+from PySide6.QtCore import Qt, QUrl
 from PySide6.QtWebEngineWidgets import QWebEngineView
 from PySide6.QtWidgets import (
-    QCheckBox,
     QComboBox,
     QHBoxLayout,
     QLabel,
@@ -19,98 +17,11 @@ from PySide6.QtWidgets import (
 
 from backend.pages import internal_page_url
 from backend.web import OutFeraPage
+from outfera_ui.qt.controls import ToggleSwitch
+from outfera_ui.qt.theme import SIDEBAR_STYLE
 
-
-SIDEBAR_STYLE = """
-QWidget#settingsSidebar {
-    background: #ffffff;
-    color: #202124;
-    border-left: 1px solid #dfe1e5;
-}
-QLabel { color: #202124; }
-QLabel#settingsTitle { font-size: 19px; font-weight: 650; }
-QLabel#sectionTitle {
-    color: #30343b;
-    font-size: 15px;
-    font-weight: 650;
-    padding-top: 7px;
-}
-QLabel#settingsHint { color: #666b73; font-size: 12px; }
-QPushButton {
-    background: #f2f3f5;
-    color: #202124;
-    border: 1px solid #d7d9de;
-    border-radius: 6px;
-    padding: 8px 10px;
-    text-align: left;
-}
-QPushButton:hover { background: #e8eaed; }
-QPushButton:disabled { color: #999da4; }
-QLineEdit, QComboBox, QListWidget {
-    background: #ffffff;
-    color: #202124;
-    border: 1px solid #d7d9de;
-    border-radius: 5px;
-    padding: 7px;
-}
-QComboBox { selection-background-color: #e8f0fe; selection-color: #202124; }
-QComboBox::drop-down {
-    background: #f2f3f5;
-    border-left: 1px solid #d7d9de;
-    border-top-right-radius: 5px;
-    border-bottom-right-radius: 5px;
-    width: 24px;
-}
-QComboBox QAbstractItemView {
-    background: #ffffff;
-    color: #202124;
-    selection-background-color: #e8f0fe;
-    selection-color: #202124;
-    border: 1px solid #d7d9de;
-    outline: none;
-}
-QListWidget { padding: 3px; }
-QListWidget::item { padding: 5px; }
-QListWidget::item:selected { background: #e8f0fe; color: #202124; }
-QScrollArea { border: none; background: transparent; }
-QStackedWidget { border: none; background: #ffffff; }
-"""
 
 SEARCH_SETTINGS_URL = "https://search.brave.com/settings"
-
-
-class ToggleSwitch(QCheckBox):
-    """A compact, keyboard-accessible toggle used for boolean settings."""
-
-    def __init__(self, text, parent=None):
-        super().__init__(text, parent)
-        self.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.setMinimumHeight(34)
-
-    def sizeHint(self):
-        return QSize(58 + QFontMetrics(self.font()).horizontalAdvance(self.text()), 34)
-
-    def paintEvent(self, event):
-        del event
-        painter = QPainter(self)
-        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        track = QRectF(2, (self.height() - 22) / 2, 42, 22)
-        if not self.isEnabled():
-            track_color = QColor("#c7c9ce")
-        else:
-            track_color = QColor("#2864dc" if self.isChecked() else "#c7c9ce")
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(track_color)
-        painter.drawRoundedRect(track, 11, 11)
-        knob_x = 24 if self.isChecked() else 5
-        painter.setBrush(QColor("#ffffff"))
-        painter.drawEllipse(QRectF(knob_x, (self.height() - 16) / 2, 16, 16))
-        painter.setPen(QColor("#202124" if self.isEnabled() else "#8a8d93"))
-        painter.drawText(
-            QRectF(54, 0, max(0, self.width() - 54), self.height()),
-            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
-            self.text(),
-        )
 
 
 class SettingsSidebar(QWidget):

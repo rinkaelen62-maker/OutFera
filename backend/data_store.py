@@ -414,13 +414,29 @@ class PasswordManager:
         self._store = JsonStore("logins.json", [])
 
     @staticmethod
-    def available():
+    def availability_error():
         if keyring is None:
-            return False
+            return (
+                "Python keyring support is not installed. On Arch Linux, install "
+                "the python-keyring package with pacman."
+            )
         try:
-            return not isinstance(keyring.get_keyring(), _keyring_fail.Keyring)
+            backend = keyring.get_keyring()
         except Exception:
-            return False
+            return (
+                "The system keyring backend could not be initialized. Check that a "
+                "desktop keyring service is installed, running, and unlocked."
+            )
+        if _keyring_fail is not None and isinstance(backend, _keyring_fail.Keyring):
+            return (
+                "No supported system keyring backend is available. Install or enable "
+                "a desktop keyring service, such as GNOME Keyring or KWallet."
+            )
+        return None
+
+    @classmethod
+    def available(cls):
+        return cls.availability_error() is None
 
     def list_entries(self):
         entries = []
@@ -436,8 +452,9 @@ class PasswordManager:
 
     def add(self, site, url, username, password):
         """Returns (ok, error_message)."""
-        if not self.available():
-            return False, "Secure storage is not available on this system."
+        unavailable_reason = self.availability_error()
+        if unavailable_reason:
+            return False, unavailable_reason
         site = (site or "").strip()[:60]
         username = (username or "").strip()[:120]
         password = password or ""
@@ -456,18 +473,30 @@ class PasswordManager:
         try:
             keyring.set_password(self.SERVICE, entry_id, password)
         except Exception:
-            return False, "The system keyring could not save this password."
+            return False, (
+                "The system keyring could not save this password. Make sure its "
+                "desktop service is running and unlocked."
+            )
         entries.append({"id": entry_id, "site": site, "url": clean_url, "username": username})
         self._store.save(entries)
         return True, ""
 
     def delete(self, entry_id):
-        if keyring is not None:
-            try:
-                keyring.delete_password(self.SERVICE, entry_id)
-            except Exception:
-                pass
-        self._store.save([e for e in self.list_entries() if e["id"] != entry_id])
+        entries = self.list_entries()
+        if not any(entry["id"] == entry_id for entry in entries):
+            return False, "This saved password could not be found."
+        unavailable_reason = self.availability_error()
+        if unavailable_reason:
+            return False, unavailable_reason
+        try:
+            keyring.delete_password(self.SERVICE, entry_id)
+        except Exception:
+            return False, (
+                "The system keyring could not delete this password. Make sure its "
+                "desktop service is running and unlocked."
+            )
+        self._store.save([entry for entry in entries if entry["id"] != entry_id])
+        return True, ""
 
     def get_password(self, entry_id):
         if not self.available():

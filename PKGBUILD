@@ -9,9 +9,9 @@ depends=(
   'pyside6'
   'qt6-webchannel'
   'qt6-webengine'
+  'python-keyring'
 )
 optdepends=(
-  'python-keyring: secure storage for saved passwords'
   'python-psutil: process memory readings when /proc is unavailable'
 )
 provides=('outfera')
@@ -45,6 +45,7 @@ package() {
   install -Dm644 "${source_dir}/incognito.html" "${app_dir}/incognito.html"
   install -Dm644 "${source_dir}/settings.html" "${app_dir}/settings.html"
   cp -r "${source_dir}/backend" "${app_dir}/backend"
+  cp -r "${source_dir}/outfera_ui" "${app_dir}/outfera_ui"
   cp -r "${source_dir}/wallpapers" "${app_dir}/wallpapers"
 
   install -d "${pkgdir}/usr/bin" "${pkgdir}/usr/share/applications"

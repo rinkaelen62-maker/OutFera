@@ -6,14 +6,16 @@ sidebar.py and the *.html pages.
 """
 import sys
 
-from PySide6.QtCore import QEvent, QLineF, QRectF, Qt, QTimer, QUrl, Signal
+from PySide6.QtCore import QEvent, QLineF, QPoint, QRect, QRectF, Qt, QTimer, QUrl, Signal
 from PySide6.QtGui import (
     QAction, QActionGroup, QColor, QCursor, QKeySequence, QPainter, QPainterPath, QPen, QPixmap,
 )
 from PySide6.QtWebEngineWidgets import QWebEngineView
 from PySide6.QtWidgets import (
-    QApplication, QHBoxLayout, QLabel, QLineEdit, QMainWindow, QMenu, QMessageBox,
-    QSizePolicy, QTabBar, QTabWidget, QToolBar, QToolButton, QToolTip, QWidget,
+    QApplication, QDialog, QFrame, QGraphicsBlurEffect, QGraphicsDropShadowEffect,
+    QHBoxLayout, QLabel, QLineEdit, QMainWindow, QMenu, QMessageBox, QPushButton,
+    QSizePolicy, QStackedLayout, QTabBar, QTabWidget, QToolBar, QToolButton,
+    QToolTip, QVBoxLayout, QWidget,
 )
 
 from backend.config import APP_NAME, window_title
@@ -34,50 +36,118 @@ PERFORMANCE_MODES = [
 ]
 
 APP_STYLE = """
-QMainWindow, QStatusBar { background: #f5f5f7; }
+QMainWindow { background: #f5f5f7; }
+QStatusBar { background: rgba(226, 234, 247, 145); }
 QStatusBar { color: #6e6e73; }
-QToolBar { background: #f5f5f7; border: none; padding: 6px 8px; spacing: 6px; }
+QToolBar {
+    background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
+        stop:0 rgba(255, 255, 255, 142), stop:1 rgba(214, 227, 247, 112));
+    border: none; border-bottom: 1px solid rgba(255, 255, 255, 135);
+    padding: 6px 8px; spacing: 6px;
+}
 QToolBar QToolButton {
     border: none; border-radius: 6px; padding: 2px 10px;
     font-size: 20px; color: #1d1d1f; background: transparent;
 }
-QToolBar QToolButton:hover { background: #e3e3e8; }
-QToolBar QToolButton:pressed { background: #d6d6dc; }
+QToolBar QToolButton:hover { background: rgba(255, 255, 255, 180); }
+QToolBar QToolButton:pressed { background: rgba(205, 217, 236, 190); }
 QToolButton::menu-indicator { image: none; }
 QLabel#securityLabel { padding: 0 4px; font-size: 13px; color: #1d1d1f; }
 QLineEdit#urlBar {
-    background: #e9e9ed; color: #1d1d1f; border: 1px solid transparent;
+    background: rgba(205, 220, 241, 92); color: #1d1d1f;
+    border: 1px solid rgba(255, 255, 255, 110);
     border-radius: 10px; padding: 6px 12px; font-size: 13px;
     selection-background-color: #007aff;
 }
-QLineEdit#urlBar:focus { background: #ffffff; border: 1px solid #007aff; }
-QLineEdit#urlBar[incognito="true"] { background: #3c4043; color: #e8eaed; }
+QLineEdit#urlBar:focus { background: rgba(255, 255, 255, 248); border: 1px solid #8eaff0; }
+QLineEdit#urlBar[incognito="true"] { background: rgba(60, 64, 67, 235); color: #e8eaed; }
 QLineEdit#urlBar[incognito="true"]:focus { background: #202124; border: 1px solid #8ab4f8; }
 QTabWidget::pane { border: none; }
-QTabBar { background: #f5f5f7; }
+QTabBar {
+    background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
+        stop:0 rgba(235, 241, 250, 235), stop:1 rgba(218, 228, 243, 220));
+    border-bottom: 1px solid rgba(145, 163, 190, 110);
+}
 QTabBar::tab {
-    background: transparent; color: #6e6e73; padding: 6px 14px;
-    min-width: 90px; max-width: 220px; border-radius: 8px; margin: 2px;
+    background: transparent; color: #626a78; padding: 7px 16px 6px;
+    min-width: 90px; max-width: 220px; border: none; border-bottom: 3px solid transparent;
+    margin: 0;
 }
-QTabBar::tab:selected { background: #ffffff; color: #1d1d1f; }
-QTabBar::tab:hover:!selected { background: #e5e5ea; }
+QTabBar::tab:selected {
+    background: rgba(255, 255, 255, 72);
+    color: #1d1d1f;
+    border-bottom: 3px solid #4d82dc;
+}
+QTabBar::tab:hover:!selected {
+    background: rgba(255, 255, 255, 54);
+    color: #30343b;
+}
 QMenu {
-    background: #ffffff; color: #1d1d1f; border: 1px solid #d2d2d7;
-    border-radius: 8px; padding: 4px;
+    background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
+        stop:0 rgba(216, 231, 252, 224), stop:0.5 rgba(183, 205, 237, 210),
+        stop:1 rgba(153, 180, 218, 198));
+    color: #111827;
+    border: 1px solid rgba(239, 247, 255, 190);
+    border-bottom-color: rgba(73, 99, 139, 125);
+    border-radius: 12px;
+    padding: 7px;
 }
-QMenu::item { padding: 6px 24px; border-radius: 4px; }
-QMenu::item:selected { background: #007aff; color: #ffffff; }
-QMenu::separator { height: 1px; background: #e5e5ea; margin: 4px 8px; }
+QMenu::item {
+    background: transparent; color: #111827; padding: 8px 26px;
+    border-radius: 7px; margin: 1px 2px;
+}
+QMenu::item:selected { background: rgba(87, 136, 209, 155); color: #101722; }
+QMenu::separator {
+    height: 1px; background: rgba(255, 255, 255, 155); margin: 6px 9px;
+}
 """
 
-MESSAGE_BOX_STYLE = """
-QMessageBox { background: #ffffff; color: #202124; }
-QMessageBox QLabel { color: #202124; font-size: 14px; }
-QMessageBox QPushButton {
-    background: #f2f3f5; color: #202124; border: 1px solid #d7d9de;
-    border-radius: 6px; min-width: 76px; padding: 7px 12px;
+APP_DIALOG_STYLE = """
+QDialog#outferaDialog {
+    background: transparent;
+    border: none;
 }
-QMessageBox QPushButton:hover { background: #e8eaed; }
+QFrame#dialogSurface {
+    background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
+        stop:0 rgba(205, 224, 250, 132), stop:0.5 rgba(176, 202, 238, 112),
+        stop:1 rgba(147, 177, 220, 96));
+    color: #111827;
+    border: 1px solid rgba(240, 247, 255, 165);
+    border-bottom-color: rgba(73, 99, 139, 110);
+    border-radius: 16px;
+}
+QLabel#dialogTitle { color: #101722; font-size: 16px; font-weight: 700; }
+QLabel#dialogMessage { color: #172131; font-size: 14px; }
+QPushButton {
+    background: rgba(104, 132, 174, 48);
+    color: #111827;
+    border: 1px solid rgba(235, 244, 255, 120);
+    border-radius: 7px;
+    min-width: 82px;
+    padding: 8px 14px;
+}
+QPushButton:hover { background: rgba(184, 209, 245, 130); }
+QPushButton:default {
+    background: rgba(108, 151, 216, 130);
+    color: #101722;
+    border-color: rgba(235, 244, 255, 170);
+}
+QPushButton:default:hover { background: rgba(124, 166, 229, 170); }
+QPushButton#dialogClose {
+    min-width: 32px;
+    max-width: 32px;
+    padding: 4px;
+    border: none;
+    background: transparent;
+    color: #263348;
+    font-size: 17px;
+}
+QPushButton#dialogClose:hover { background: rgba(184, 209, 245, 110); }
+QFrame#dialogDivider {
+    border: none;
+    background: rgba(242, 248, 255, 110);
+    max-height: 1px;
+}
 """
 
 
@@ -162,6 +232,7 @@ class OutFeraBrowser(QMainWindow):
 
         self._last_tab_id = None
         self._url_bar_incognito = None
+        self._settings_sidebar_tab_id = None
 
         self._build_ui()
         self.add_new_tab()
@@ -269,6 +340,7 @@ class OutFeraBrowser(QMainWindow):
 
     def _build_menu(self):
         menu = QMenu(self)
+        menu.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
         menu.addAction("New Tab", self.new_tab)
         menu.addAction("New Incognito Tab", self.new_incognito_tab)
         menu.addSeparator()
@@ -277,6 +349,7 @@ class OutFeraBrowser(QMainWindow):
         menu.addSeparator()
 
         performance_menu = menu.addMenu("Performance")
+        performance_menu.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
         group = QActionGroup(self)
         group.setExclusive(True)
         for label, mode in PERFORMANCE_MODES:
@@ -297,10 +370,93 @@ class OutFeraBrowser(QMainWindow):
 
     # ------------------------------------- hooks the backend calls (UiHooks)
     def _show_dialog(self, icon, title, text, buttons, default_button):
-        dialog = QMessageBox(icon, title, text, buttons, self)
-        dialog.setStyleSheet(MESSAGE_BOX_STYLE)
-        dialog.setDefaultButton(default_button)
-        dialog.setMinimumWidth(390)
+        del icon
+        dialog = QDialog(self, Qt.WindowType.Dialog | Qt.WindowType.FramelessWindowHint)
+        dialog.setObjectName("outferaDialog")
+        dialog.setWindowTitle(title)
+        dialog.setStyleSheet(APP_DIALOG_STYLE)
+        dialog.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
+        dialog.setMinimumWidth(420)
+        dialog.setMaximumWidth(560)
+        dialog.setModal(True)
+
+        outer_layout = QStackedLayout(dialog)
+        outer_layout.setContentsMargins(20, 20, 20, 20)
+        outer_layout.setStackingMode(QStackedLayout.StackingMode.StackAll)
+        backdrop = QLabel()
+        backdrop.setObjectName("dialogBackdrop")
+        backdrop.setScaledContents(True)
+        blur = QGraphicsBlurEffect(backdrop)
+        blur.setBlurRadius(26)
+        backdrop.setGraphicsEffect(blur)
+        outer_layout.addWidget(backdrop)
+
+        surface = QFrame(dialog)
+        surface.setObjectName("dialogSurface")
+        shadow = QGraphicsDropShadowEffect(surface)
+        shadow.setBlurRadius(26)
+        shadow.setColor(QColor(18, 35, 62, 92))
+        shadow.setOffset(0, 10)
+        surface.setGraphicsEffect(shadow)
+        outer_layout.addWidget(surface)
+        outer_layout.setCurrentWidget(surface)
+
+        layout = QVBoxLayout(surface)
+        layout.setContentsMargins(22, 18, 22, 20)
+        layout.setSpacing(18)
+
+        header = QHBoxLayout()
+        heading = QLabel(title)
+        heading.setObjectName("dialogTitle")
+        header.addWidget(heading)
+        header.addStretch(1)
+        close_button = QPushButton("×")
+        close_button.setObjectName("dialogClose")
+        close_button.setAccessibleName("Close dialog")
+        close_button.clicked.connect(dialog.reject)
+        header.addWidget(close_button)
+        layout.addLayout(header)
+
+        divider = QFrame()
+        divider.setObjectName("dialogDivider")
+        divider.setFixedHeight(1)
+        layout.addWidget(divider)
+
+        message = QLabel(text)
+        message.setObjectName("dialogMessage")
+        message.setWordWrap(True)
+        layout.addWidget(message)
+
+        button_row = QHBoxLayout()
+        button_row.addStretch(1)
+        button_map = (
+            (QMessageBox.StandardButton.No, "No"),
+            (QMessageBox.StandardButton.Yes, "Yes"),
+            (QMessageBox.StandardButton.Ok, "OK"),
+        )
+        for standard_button, label in button_map:
+            if not buttons & standard_button:
+                continue
+            button = QPushButton(label)
+            button.setDefault(standard_button == default_button)
+            button.clicked.connect(
+                lambda _checked=False, result=standard_button: dialog.done(int(result))
+            )
+            button_row.addWidget(button)
+        layout.addLayout(button_row)
+
+        dialog.adjustSize()
+        dialog_x = max(0, (self.width() - dialog.width()) // 2)
+        dialog_y = max(0, (self.height() - dialog.height()) // 2)
+        dialog.move(self.mapToGlobal(QPoint(dialog_x, dialog_y)))
+        capture_rect = QRect(
+            dialog_x + 20,
+            dialog_y + 20,
+            max(1, dialog.width() - 40),
+            max(1, dialog.height() - 40),
+        ).intersected(self.rect())
+        if not capture_rect.isEmpty():
+            backdrop.setPixmap(self.grab(capture_rect))
         return dialog.exec()
 
     def show_warning(self, title, text):
@@ -343,6 +499,7 @@ class OutFeraBrowser(QMainWindow):
         browser = self.current_browser()
         if browser is None or internal_page_name(browser.url()) != "settings":
             return
+        self._settings_sidebar_tab_id = browser.tab_id
         self.sidebar.open_section(section)
         self.set_sidebar_visible(True)
 
@@ -399,6 +556,9 @@ class OutFeraBrowser(QMainWindow):
 
     def set_sidebar_visible(self, visible):
         if visible:
+            browser = self.current_browser()
+            if self._settings_sidebar_tab_id is None and browser is not None:
+                self._settings_sidebar_tab_id = browser.tab_id
             self.sidebar.setFixedWidth(max(1, self.centralWidget().width() // 2))
         self.sidebar.setVisible(visible)
         self._escape_action.setEnabled(visible)
@@ -413,6 +573,7 @@ class OutFeraBrowser(QMainWindow):
             self.sidebar.raise_()
         else:
             self.click_catcher.hide()
+            self._settings_sidebar_tab_id = None
 
     def _place_click_catcher(self):
         """Cover everything in the window body except the panel itself."""
@@ -510,12 +671,14 @@ class OutFeraBrowser(QMainWindow):
         if widget is None:
             return
 
-        if self.tabs.count() < 2:
-            # The last normal tab stays. The last incognito tab may be closed:
-            # a normal tab opens first, so the incognito session is wiped.
-            if not widget.is_incognito:
+        if self.tabs.count() == 1:
+            if not self.confirm_action(
+                "Exit OutFera",
+                "This is the last open tab. Closing it will exit OutFera. Continue?",
+            ):
                 return
-            self.add_new_tab()
+            self.close()
+            return
 
         self.tabs.removeTab(index)
         self._dispose_tab(widget)
@@ -535,7 +698,7 @@ class OutFeraBrowser(QMainWindow):
         self._last_tab_id = current_id
         if current is None:
             return
-        if self.sidebar.isVisible() and internal_page_name(current.url()) != "settings":
+        if self.sidebar.isVisible() and current.tab_id != self._settings_sidebar_tab_id:
             self.set_sidebar_visible(False)
 
         url = self.services.tabs.wake(current.tab_id)  # wake a sleeping tab
@@ -639,6 +802,12 @@ class OutFeraBrowser(QMainWindow):
         self.services.record_visit(browser.title(), url_to_str(browser.url()), browser.is_incognito, ok)
 
     def on_url_changed(self, browser):
+        if (
+            self.sidebar.isVisible()
+            and browser.tab_id == self._settings_sidebar_tab_id
+            and internal_page_name(browser.url()) != "settings"
+        ):
+            self.set_sidebar_visible(False)
         if browser == self.current_browser():
             self.update_url_bar(browser)
 

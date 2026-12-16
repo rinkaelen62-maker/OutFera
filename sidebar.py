@@ -53,6 +53,22 @@ QLineEdit, QComboBox, QListWidget {
     border-radius: 5px;
     padding: 7px;
 }
+QComboBox { selection-background-color: #e8f0fe; selection-color: #202124; }
+QComboBox::drop-down {
+    background: #f2f3f5;
+    border-left: 1px solid #d7d9de;
+    border-top-right-radius: 5px;
+    border-bottom-right-radius: 5px;
+    width: 24px;
+}
+QComboBox QAbstractItemView {
+    background: #ffffff;
+    color: #202124;
+    selection-background-color: #e8f0fe;
+    selection-color: #202124;
+    border: 1px solid #d7d9de;
+    outline: none;
+}
 QListWidget { padding: 3px; }
 QListWidget::item { padding: 5px; }
 QListWidget::item:selected { background: #e8f0fe; color: #202124; }

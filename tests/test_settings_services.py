@@ -22,6 +22,18 @@ class SettingsNavigationTests(unittest.TestCase):
         self.assertEqual(plan.page, "settings")
         self.assertTrue(plan.force_normal)
 
+    def test_about_page_is_available_as_an_internal_page(self):
+        navigation = NavigationService(search=Mock())
+
+        self.assertEqual(
+            (navigation.resolve("outfera://about").kind,
+             navigation.resolve("outfera://about").value),
+            ("internal", "about"),
+        )
+        plan = navigation.plan_internal("about", from_incognito=False)
+        self.assertEqual(plan.page, "about")
+        self.assertFalse(plan.force_normal)
+
 
 class CustomBlocklistTests(unittest.TestCase):
     def setUp(self):

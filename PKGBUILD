@@ -44,6 +44,7 @@ package() {
   install -Dm644 "${source_dir}/passwords.html" "${app_dir}/passwords.html"
   install -Dm644 "${source_dir}/incognito.html" "${app_dir}/incognito.html"
   install -Dm644 "${source_dir}/settings.html" "${app_dir}/settings.html"
+  install -Dm644 "${source_dir}/about.html" "${app_dir}/about.html"
   cp -r "${source_dir}/backend" "${app_dir}/backend"
   cp -r "${source_dir}/outfera_ui" "${app_dir}/outfera_ui"
   cp -r "${source_dir}/wallpapers" "${app_dir}/wallpapers"

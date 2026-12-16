@@ -19,6 +19,7 @@ INTERNAL_PAGES = {
     "history": "history.html",
     "passwords": "passwords.html",
     "settings": "settings.html",
+    "about": "about.html",
 }
 
 

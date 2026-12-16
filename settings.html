@@ -64,11 +64,26 @@
         button:hover { background: #f7f9fc; border-color: #b8c9ec; transform: translateX(2px); }
         button:focus-visible { outline: 3px solid #a9c5ff; outline-offset: 2px; }
         .subitem { margin-left: 14px; width: calc(100% - 14px); }
+        .about-link {
+            display: block;
+            width: min(calc(50vw - var(--page-gutter)), 560px);
+            margin-top: 24px;
+            padding: 12px 16px;
+            border: 1px solid var(--line);
+            border-radius: 10px;
+            color: var(--text);
+            font-weight: 600;
+            text-decoration: none;
+            transition: background .15s, border-color .15s, transform .15s;
+        }
+        .about-link:hover { background: #f7f9fc; border-color: #b8c9ec; transform: translateX(2px); }
+        .about-link:focus-visible { outline: 3px solid #a9c5ff; outline-offset: 2px; }
         #status { min-height: 20px; margin: 16px 0 0; color: var(--muted); font-size: 13px; }
         @media (max-width: 640px) {
             :root { --page-gutter: 18px; }
             body { padding: 32px var(--page-gutter); }
             main { width: 100%; }
+            .about-link { width: 100%; }
         }
     </style>
 </head>
@@ -88,6 +103,7 @@
             <button type="button" data-section="security">Security Settings</button>
         </nav>
         <p id="status" role="status" aria-live="polite"></p>
+        <a class="about-link" href="about.html" target="_blank" rel="noopener">About OutFera</a>
     </main>
     <script>
         var bridge = null;

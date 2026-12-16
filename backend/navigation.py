@@ -20,7 +20,7 @@ class InternalPlan:
 
 
 class NavigationService:
-    TYPED_INTERNAL_PAGES = ("home", "history", "passwords", "settings")
+    TYPED_INTERNAL_PAGES = ("home", "history", "passwords", "settings", "about")
     PRIVATE_DATA_PAGES = ("history", "passwords", "settings")
 
     def __init__(self, search):

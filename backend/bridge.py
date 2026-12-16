@@ -5,7 +5,7 @@ object, every method would refuse.
 """
 import json
 
-from PySide6.QtCore import QObject, QTimer, Slot
+from PySide6.QtCore import QObject, QTimer, QUrl, Slot
 from PySide6.QtGui import QGuiApplication
 
 from .pages import internal_page_name
@@ -27,6 +27,9 @@ def _clear_clipboard_if_unchanged(copied_text):
 
 class Bridge(QObject):
     CLIPBOARD_SECONDS = 30
+    SETTINGS_SECTIONS = frozenset({
+        "data", "passwords", "history", "search", "homepage", "security",
+    })
 
     def __init__(self, page, services):
         super().__init__(page)
@@ -42,6 +45,24 @@ class Bridge(QObject):
         if not self._trusted("home"):
             return "[]"
         return _json(self._services.shortcuts.load())
+
+    @Slot(result=str)
+    def get_homepage(self):
+        if not self._trusted("home"):
+            return _json({"carousel_enabled": False, "image": None, "next_change_ms": 0})
+        state = self._services.homepage.state()
+        if state["image"]:
+            state["image"] = QUrl.fromLocalFile(state["image"]).toString()
+        return _json(state)
+
+    @Slot(str)
+    def open_settings_sidebar(self, section):
+        if (
+            self._trusted("settings")
+            and section in self.SETTINGS_SECTIONS
+            and self._services.hooks is not None
+        ):
+            self._services.hooks.open_settings_sidebar(section)
 
     # ---- history (history page)
     @Slot(result=str)

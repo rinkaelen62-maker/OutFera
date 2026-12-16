@@ -70,6 +70,16 @@ QMenu::item:selected { background: #007aff; color: #ffffff; }
 QMenu::separator { height: 1px; background: #e5e5ea; margin: 4px 8px; }
 """
 
+MESSAGE_BOX_STYLE = """
+QMessageBox { background: #ffffff; color: #202124; }
+QMessageBox QLabel { color: #202124; font-size: 14px; }
+QMessageBox QPushButton {
+    background: #f2f3f5; color: #202124; border: 1px solid #d7d9de;
+    border-radius: 6px; min-width: 76px; padding: 7px 12px;
+}
+QMessageBox QPushButton:hover { background: #e8eaed; }
+"""
+
 
 def _https_lock_icon():
     pixmap = QPixmap(18, 18)
@@ -183,8 +193,7 @@ class OutFeraBrowser(QMainWindow):
         self.tabs.currentChanged.connect(self.current_tab_changed)
         layout.addWidget(self.tabs)
 
-        self.sidebar = SettingsSidebar(self)
-        layout.addWidget(self.sidebar)
+        self.sidebar = SettingsSidebar(self, central)
         self.sidebar.hide()
         self.click_catcher = ClickCatcher(central)
         self.click_catcher.clicked.connect(self.close_sidebar)
@@ -277,7 +286,7 @@ class OutFeraBrowser(QMainWindow):
             group.addAction(action)
             action.triggered.connect(lambda _checked=False, m=mode: self.set_performance_mode(m))
 
-        menu.addAction("Settings", self.toggle_sidebar)
+        menu.addAction("Settings", self.open_settings)
         return menu
 
     def show_message(self, text):
@@ -287,27 +296,55 @@ class OutFeraBrowser(QMainWindow):
         return f"Search with {self.services.search.default_engine()['name']} or enter website name"
 
     # ------------------------------------- hooks the backend calls (UiHooks)
-    def ask_permission(self, origin, label):
-        buttons = QMessageBox.StandardButton
-        reply = QMessageBox.question(
-            self, "Permission Request",
-            f"Website:\n{origin}\n\nwants to use your {label}. Allow?",
-            buttons.Yes | buttons.No, buttons.No,
+    def _show_dialog(self, icon, title, text, buttons, default_button):
+        dialog = QMessageBox(icon, title, text, buttons, self)
+        dialog.setStyleSheet(MESSAGE_BOX_STYLE)
+        dialog.setDefaultButton(default_button)
+        dialog.setMinimumWidth(390)
+        return dialog.exec()
+
+    def show_warning(self, title, text):
+        return self._show_dialog(
+            QMessageBox.Icon.Warning, title, text,
+            QMessageBox.StandardButton.Ok, QMessageBox.StandardButton.Ok,
         )
-        return reply == buttons.Yes
+
+    def show_information(self, title, text):
+        return self._show_dialog(
+            QMessageBox.Icon.Information, title, text,
+            QMessageBox.StandardButton.Ok, QMessageBox.StandardButton.Ok,
+        )
+
+    def confirm_action(self, title, text):
+        buttons = QMessageBox.StandardButton
+        return self._show_dialog(
+            QMessageBox.Icon.Question, title, text,
+            buttons.Yes | buttons.No, buttons.No,
+        ) == buttons.Yes
+
+    def ask_permission(self, origin, label):
+        return self.confirm_action(
+            "Permission Request",
+            f"Website:\n{origin}\n\nwants to use your {label}. Allow?",
+        )
 
     def ask_download(self, filename, origin, warning):
-        buttons = QMessageBox.StandardButton
         text = f'Download "{filename}" from {origin}?'
         if warning:
             text += f"\n\n{warning}"
-        reply = QMessageBox.warning(self, "Download", text, buttons.Yes | buttons.No, buttons.No)
-        return reply == buttons.Yes
+        return self.confirm_action("Download", text)
 
     def open_popup_tab(self, is_incognito, background):
         """target="_blank" links and window.open() end up here."""
         browser = self.add_new_tab(is_incognito=is_incognito, background=background, blank=True)
         return browser.page()
+
+    def open_settings_sidebar(self, section):
+        browser = self.current_browser()
+        if browser is None or internal_page_name(browser.url()) != "settings":
+            return
+        self.sidebar.open_section(section)
+        self.set_sidebar_visible(True)
 
     # ------------------------------------------------------- simple actions
     def current_browser(self):
@@ -353,17 +390,27 @@ class OutFeraBrowser(QMainWindow):
     def toggle_sidebar(self, *_):
         self.set_sidebar_visible(not self.sidebar.isVisible())
 
+    def open_settings(self, *_):
+        self.set_sidebar_visible(False)
+        self.add_new_tab(internal_page_url("settings"))
+
     def close_sidebar(self, *_):
         self.set_sidebar_visible(False)
 
     def set_sidebar_visible(self, visible):
+        if visible:
+            self.sidebar.setFixedWidth(max(1, self.centralWidget().width() // 2))
         self.sidebar.setVisible(visible)
         self._escape_action.setEnabled(visible)
         if visible:
-            self._place_click_catcher()
-            self.click_catcher.show()
-            self.click_catcher.raise_()
-            self.sidebar.raise_()  # the panel stays above the catcher
+            self._resize_sidebar()
+            browser = self.current_browser()
+            if browser and internal_page_name(browser.url()) == "settings":
+                self.click_catcher.hide()
+            else:
+                self.click_catcher.show()
+                self.click_catcher.raise_()
+            self.sidebar.raise_()
         else:
             self.click_catcher.hide()
 
@@ -376,24 +423,51 @@ class OutFeraBrowser(QMainWindow):
     def resizeEvent(self, event):
         super().resizeEvent(event)
         if self.sidebar.isVisible():
-            QTimer.singleShot(0, self._place_click_catcher)  # after the layout has settled
+            QTimer.singleShot(0, self._resize_sidebar)  # after the layout has settled
+
+    def _resize_sidebar(self):
+        central = self.centralWidget()
+        width = max(1, central.width() // 2)
+        self.sidebar.setFixedWidth(width)
+        self.sidebar.setGeometry(
+            central.width() - width, 0, width, central.height(),
+        )
+        self._place_click_catcher()
+        self.click_catcher.raise_()
+        self.sidebar.raise_()
 
     def open_history(self, *_):
-        self.open_internal("history")
+        self.set_sidebar_visible(False)
+        self.add_new_tab(internal_page_url("history"))
 
     def open_passwords(self, *_):
-        self.open_internal("passwords")
+        self.set_sidebar_visible(False)
+        self.add_new_tab(internal_page_url("passwords"))
 
-    def open_search_settings(self, *_):
-        self.open_url_smart(QUrl(SEARCH_SETTINGS_URL))
+    def open_brave_search_settings(self, *_):
+        self.set_sidebar_visible(False)
+        self.add_new_tab(QUrl(SEARCH_SETTINGS_URL))
 
     def set_performance_mode(self, mode):
-        self.services.set_performance_mode(mode)  # also remembered for the next start
+        saved = self.services.set_performance_mode(mode)
+        if self.services.tabs.mode != mode:
+            self.show_warning("Performance", "Unknown performance mode.")
+            return
+        if mode == "Performance":
+            self.wake_sleeping_tabs()
+        if not saved:
+            self.show_warning(
+                "Performance",
+                "The mode is active for this session, but could not be saved.",
+            )
+            return
         self.show_message(f"Performance mode: {mode}")
 
     def set_privacy_option(self, key, enabled):
         if self.services.set_privacy_option(key, enabled):
             self.show_message("Privacy setting saved")
+        else:
+            self.show_warning("Settings", "Could not save this setting.")
 
     # ----------------------------------------------------------------- tabs
     def add_new_tab(self, qurl=None, is_incognito=False, background=False, blank=False):
@@ -461,6 +535,8 @@ class OutFeraBrowser(QMainWindow):
         self._last_tab_id = current_id
         if current is None:
             return
+        if self.sidebar.isVisible() and internal_page_name(current.url()) != "settings":
+            self.set_sidebar_visible(False)
 
         url = self.services.tabs.wake(current.tab_id)  # wake a sleeping tab
         if url:
@@ -516,6 +592,13 @@ class OutFeraBrowser(QMainWindow):
             browser = browsers[tab_id]
             self.services.tabs.mark_asleep(tab_id, url_to_str(browser.url()))
             browser.setUrl(QUrl("about:blank"))
+
+    def wake_sleeping_tabs(self):
+        for i in range(self.tabs.count()):
+            browser = self.tabs.widget(i)
+            url = self.services.tabs.wake(browser.tab_id)
+            if url:
+                browser.setUrl(QUrl(url))
 
     # ---------------------------------------------------------- navigation
     def navigate_to_url(self):
@@ -609,31 +692,44 @@ class OutFeraBrowser(QMainWindow):
 
     # ------------------------------------------------- sidebar: shortcuts
     def refresh_home_pages(self):
-        script = "if (typeof loadShortcuts === 'function') { loadShortcuts(); }"  # fixed text, no user data
+        script = (
+            "if (typeof loadShortcuts === 'function') { loadShortcuts(); }"
+            "if (typeof loadHomepage === 'function') { loadHomepage(); }"
+        )
         for i in range(self.tabs.count()):
             browser = self.tabs.widget(i)
             if internal_page_name(browser.url()) == "home":
                 browser.page().runJavaScript(script)
 
+    def set_homepage_carousel(self, enabled):
+        ok, error = self.services.homepage.set_carousel(enabled)
+        if not ok:
+            self.show_warning("Wallpaper Carousel", error)
+            self.sidebar.refresh_setting_toggles()
+            return
+        self.refresh_home_pages()
+        self.show_message("Wallpaper carousel enabled" if enabled else "Wallpaper carousel disabled")
+
     def add_shortcut(self, name_input, url_input):
         ok, error = self.services.shortcuts.add(name_input.text(), url_input.text())
         if not ok:
-            QMessageBox.warning(self, "Shortcuts", error)
+            self.show_warning("Shortcuts", error)
             return
         name_input.clear()
         url_input.clear()
+        self.sidebar.refresh_shortcuts()
         self.refresh_home_pages()
         self.show_message("Shortcut added")
 
-    def delete_shortcut(self, name_input):
-        name = name_input.text().strip()
+    def remove_homepage_shortcut(self, name):
+        name = (name or "").strip()
         if not name:
-            QMessageBox.warning(self, "Shortcuts", "Enter the name of the shortcut to remove.")
+            self.show_warning("Shortcuts", "Select the shortcut to remove.")
             return
         if not self.services.shortcuts.remove(name):
-            QMessageBox.warning(self, "Shortcuts", f"No shortcut named \"{name}\".")
+            self.show_warning("Shortcuts", f'No shortcut named "{name}".')
             return
-        name_input.clear()
+        self.sidebar.refresh_shortcuts()
         self.refresh_home_pages()
         self.show_message("Shortcut removed")
 
@@ -646,18 +742,18 @@ class OutFeraBrowser(QMainWindow):
     def add_search_engine(self, name_input, url_input):
         ok, error = self.services.search.add(name_input.text(), url_input.text())
         if not ok:
-            QMessageBox.warning(self, "Search Engines", error)
+            self.show_warning("Search Engines", error)
             return
         name_input.clear()
         url_input.clear()
-        self.sidebar.refresh_engines()
+        self.sidebar.refresh_search_engines()
         self.show_message("Search engine added")
 
     def remove_search_engine(self, engine_id):
         if not engine_id or not self.services.search.remove(engine_id):
-            QMessageBox.information(self, "Search Engines", "Brave is built in and cannot be removed.")
+            self.show_information("Search Engines", "Brave is built in and cannot be removed.")
             return
-        self.sidebar.refresh_engines()
+        self.sidebar.refresh_search_engines()
         self.refresh_address_placeholder()
         self.show_message("Search engine removed")
 
@@ -667,14 +763,34 @@ class OutFeraBrowser(QMainWindow):
             self.show_message(f"Default search engine: {self.services.search.default_engine()['name']}")
 
     # ------------------------------------------------- sidebar: privacy
-    def clear_browsing_data(self, *_):
-        buttons = QMessageBox.StandardButton
-        reply = QMessageBox.question(
-            self, "Clear Cache & Cookies",
-            "Clear the cache and all cookies?\nYou will be signed out of websites.",
-            buttons.Yes | buttons.No, buttons.No,
+    def add_blocked_domain(self, domain):
+        ok, error = self.services.add_blocked_domain(domain)
+        if not ok:
+            self.show_warning("Block List", error)
+            return
+        self.sidebar.refresh_blocked_domains()
+        self.sidebar.blocked_domain_input.clear()
+        self.show_message(f"Added {domain.strip().lower().rstrip('.')} to the block list")
+
+    def remove_blocked_domain(self, domain):
+        ok, error = self.services.remove_blocked_domain(domain)
+        if not ok:
+            self.show_warning("Block List", error)
+            return
+        self.sidebar.refresh_blocked_domains()
+        self.show_message(f"Removed {domain} from the custom block list")
+
+    def clear_cache_only(self, *_):
+        self.services.privacy.clear_cache()
+        self.show_message("Cache cleared; cookies and sign-ins were kept")
+
+    def confirm_clear_cache_and_cookies(self, *_):
+        confirmed = self.confirm_action(
+            "Clear Cache and Cookies",
+            "This clears the cache and all cookies from OutFera's normal and active "
+            "incognito profiles. Websites may sign you out. Continue?",
         )
-        if reply != buttons.Yes:
+        if not confirmed:
             return
         self.services.privacy.clear_cache_and_cookies()
         self.show_message("Cache and cookies cleared")
@@ -684,6 +800,7 @@ if __name__ == "__main__":
     QApplication.setApplicationName(APP_NAME)
     QApplication.setOrganizationName(APP_NAME)
     app = QApplication(sys.argv)
+    app.setDesktopFileName("outfera")
     window = OutFeraBrowser(Services())
     window.show()
     sys.exit(app.exec())

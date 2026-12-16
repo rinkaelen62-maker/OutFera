@@ -1,13 +1,14 @@
-"""Local data storage for OutFera: history, shortcuts and saved logins.
+"""Local data storage for OutFera: history, homepage, shortcuts and saved logins.
 
 Everything is stored by Python in files inside the channel's data folder.
 Nothing is ever written into a website's localStorage.
 """
 import json
 import os
+import random
 import tempfile
 import uuid
-from datetime import datetime
+from datetime import datetime, timedelta
 from urllib.parse import quote_plus, urlsplit
 
 from .config import APP_NAME, CHANNEL, data_dir
@@ -80,12 +81,14 @@ class JsonStore:
             with os.fdopen(fd, "w", encoding="utf-8") as f:
                 json.dump(data, f, indent=2, ensure_ascii=False)
             os.replace(tmp_path, self.path)
+            return True
         except OSError as error:
             print(f"[OutFera] Could not save {os.path.basename(self.path)}: {error}")
             try:
                 os.remove(tmp_path)
             except OSError:
                 pass
+            return False
 
 
 # -------------------------------------------------------------------- history
@@ -179,6 +182,74 @@ class ShortcutManager:
             return False
         self._store.save(remaining)
         return True
+
+
+# -------------------------------------------------------------- home screen
+class HomepageManager:
+    VARIANTS = ("a", "b")
+    IMAGE_EXTENSIONS = (".webp", ".jpg", ".jpeg", ".png", ".bmp")
+    DEFAULTS = {"carousel_enabled": False}
+
+    def __init__(self, wallpapers_dir=None):
+        self._store = JsonStore("homepage.json", self.DEFAULTS)
+        self._wallpapers_dir = wallpapers_dir or os.path.join(
+            os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+            "wallpapers",
+        )
+
+    def settings(self):
+        saved = self._store.load()
+        enabled = saved.get("carousel_enabled") is True and not self.missing_images()
+        return {"carousel_enabled": enabled}
+
+    def _image_for_slot(self, hour, variant):
+        stem = f"{hour:02d}-{variant}"
+        for extension in self.IMAGE_EXTENSIONS:
+            path = os.path.join(self._wallpapers_dir, stem + extension)
+            if os.path.isfile(path):
+                return path
+        return None
+
+    def missing_images(self):
+        return [
+            f"{hour:02d}-{variant}"
+            for hour in range(24)
+            for variant in self.VARIANTS
+            if self._image_for_slot(hour, variant) is None
+        ]
+
+    def state(self, now=None):
+        now = now or datetime.now().astimezone()
+        enabled = self.settings()["carousel_enabled"]
+        images = [
+            path for variant in self.VARIANTS
+            if (path := self._image_for_slot(now.hour, variant)) is not None
+        ]
+        image = None
+        if enabled and images:
+            seed = now.strftime("%Y-%m-%d-%H")
+            image = random.Random(seed).choice(images)
+
+        next_hour = now.replace(minute=0, second=0, microsecond=0) + timedelta(hours=1)
+        next_change_ms = max(1, int((next_hour - now).total_seconds() * 1000))
+        return {
+            "carousel_enabled": enabled,
+            "image": image,
+            "next_change_ms": next_change_ms,
+        }
+
+    def set_carousel(self, enabled):
+        if not isinstance(enabled, bool):
+            return False, "Choose a valid carousel setting."
+        missing = self.missing_images() if enabled else []
+        if missing:
+            return False, (
+                f"The bundled wallpaper pack is missing {len(missing)} images. "
+                "Add all 48 named files to the wallpapers folder and reinstall OutFera."
+            )
+        if not self._store.save({"carousel_enabled": enabled}):
+            return False, "Could not save homepage settings."
+        return True, ""
 
 
 # -------------------------------------------------------------- search engines
@@ -323,8 +394,11 @@ class SettingsManager:
         """Returns True if the value was accepted and saved."""
         if key not in self.DEFAULTS or not self._valid(key, value):
             return False
-        self._values[key] = value
-        self._store.save(dict(self._values))
+        values = dict(self._values)
+        values[key] = value
+        if not self._store.save(values):
+            return False
+        self._values = values
         return True
 
 

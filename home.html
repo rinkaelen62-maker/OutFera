@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline' qrc:; form-action 'none'">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src file:; style-src 'unsafe-inline'; script-src 'unsafe-inline' qrc:; form-action 'none'">
     <title>New Tab</title>
     <script src="qrc:///qtwebchannel/qwebchannel.js"></script>
     <style>
@@ -18,8 +18,36 @@
             display: flex; flex-direction: column; align-items: center; justify-content: center;
             min-height: 100vh; margin: 0; padding: 24px; text-align: center;
         }
-        h1 { font-size: 44px; font-weight: 700; letter-spacing: -0.03em; margin: 0 0 6px; color: var(--accent); }
+        #wallpaper {
+            position: fixed; inset: 0; overflow: hidden; z-index: 0; pointer-events: none;
+        }
+        #wallpaper[hidden] { display: none; }
+        #wallpaper::after {
+            content: ""; position: absolute; inset: 0; background: rgba(245, 245, 247, .18);
+        }
+        .wallpaper-image {
+            position: absolute; inset: 0; width: 100%; height: 100%;
+            object-fit: cover; opacity: 0; transition: opacity 1s ease;
+        }
+        .wallpaper-image.visible { opacity: 1; }
+        .homepage-content {
+            position: relative; z-index: 1; display: flex; flex-direction: column;
+            align-items: center; width: 100%;
+        }
+        h1 {
+            display: flex; align-items: center; justify-content: center; gap: 0;
+            font-size: 44px; font-weight: 700; letter-spacing: -0.03em;
+            margin: 0 0 6px; color: var(--accent);
+        }
+        .brand-mark {
+            width: .88em; height: .88em; margin-right: -.04em;
+            object-fit: contain; flex: none;
+        }
         p.tagline { color: var(--muted); margin: 0 0 36px; font-size: 16px; }
+        body.carousel-active p.tagline {
+            color: #111111; font-weight: 600;
+            text-shadow: 0 1px 5px rgba(255, 255, 255, .9);
+        }
         .grid {
             display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px;
             width: 100%; max-width: 640px;
@@ -35,13 +63,19 @@
     </style>
 </head>
 <body>
-    <h1>OutFera</h1>
-    <p class="tagline">Fast, simple, private browsing.</p>
-    <div class="grid" id="shortcuts-grid"></div>
-    <div id="notice" hidden></div>
+    <div id="wallpaper" aria-hidden="true" hidden></div>
+    <main class="homepage-content">
+        <h1><img class="brand-mark" src="Designer.png" alt="O">utFera</h1>
+        <p class="tagline">Fast, simple, private browsing.</p>
+        <div class="grid" id="shortcuts-grid"></div>
+        <div id="notice" hidden></div>
+    </main>
 
     <script>
         var bridge = null;
+        var carouselTimer = null;
+        var wallpaperGeneration = 0;
+        var homepageRequest = 0;
 
         function connectBridge(callback) {
             if (typeof QWebChannel === 'undefined' || !window.qt || !qt.webChannelTransport) {
@@ -83,6 +117,60 @@
             bridge.get_shortcuts(function (json) { render(JSON.parse(json)); });
         }
 
+        function renderHomepage(settings) {
+            var layer = document.getElementById('wallpaper');
+            var generation = ++wallpaperGeneration;
+            if (carouselTimer) {
+                clearTimeout(carouselTimer);
+                carouselTimer = null;
+            }
+            if (!settings.carousel_enabled || !settings.image) {
+                document.body.classList.remove('carousel-active');
+                layer.textContent = '';
+                layer.hidden = true;
+                return;
+            }
+
+            layer.hidden = false;
+            document.body.classList.add('carousel-active');
+            var currentImage = layer.querySelector('.wallpaper-image.visible');
+            function showImage() {
+                var image = new Image();
+                image.className = 'wallpaper-image';
+                image.alt = '';
+                image.onload = function () {
+                    if (generation !== wallpaperGeneration) { return; }
+                    layer.appendChild(image);
+                    requestAnimationFrame(function () {
+                        if (generation === wallpaperGeneration) {
+                            image.classList.add('visible');
+                        }
+                    });
+                    if (currentImage) {
+                        var previousImage = currentImage;
+                        previousImage.classList.remove('visible');
+                        setTimeout(function () { previousImage.remove(); }, 1100);
+                    }
+                    currentImage = image;
+                };
+                image.src = settings.image;
+            }
+
+            showImage();
+            carouselTimer = setTimeout(
+                loadHomepage, Math.max(1, settings.next_change_ms)
+            );
+        }
+
+        function loadHomepage() {
+            if (!bridge) { return; }
+            var request = ++homepageRequest;
+            bridge.get_homepage(function (json) {
+                if (request !== homepageRequest) { return; }
+                renderHomepage(JSON.parse(json));
+            });
+        }
+
         connectBridge(function (b) {
             bridge = b;
             if (!bridge) {
@@ -92,6 +180,7 @@
                 return;
             }
             loadShortcuts();
+            loadHomepage();
         });
     </script>
 </body>

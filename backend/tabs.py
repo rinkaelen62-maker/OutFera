@@ -131,4 +131,5 @@ class TabLifecycle:
         if record is None or record.sleep_url is None:
             return None
         url, record.sleep_url = record.sleep_url, None
+        record.last_active = self._clock()
         return url

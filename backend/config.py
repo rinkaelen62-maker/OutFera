@@ -18,11 +18,12 @@ INTERNAL_PAGES = {
     "incognito": "incognito.html",
     "history": "history.html",
     "passwords": "passwords.html",
+    "settings": "settings.html",
 }
 
 
 def window_title():
-    return APP_NAME
+    return "OutFera browser"
 
 
 def profile_name():

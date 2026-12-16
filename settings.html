@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline' qrc:; form-action 'none'">
+    <title>Settings - OutFera browser</title>
+    <script src="qrc:///qtwebchannel/qwebchannel.js"></script>
+    <style>
+        :root {
+            color-scheme: light;
+            --text: #202124;
+            --muted: #656a73;
+            --line: #e2e4e8;
+            --accent: #2864dc;
+            --page-gutter: 24px;
+        }
+        * { box-sizing: border-box; }
+        body {
+            min-height: 100vh;
+            margin: 0;
+            padding: 48px var(--page-gutter);
+            background: #ffffff;
+            color: var(--text);
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        }
+        main { width: min(100%, 560px); }
+        .eyebrow {
+            margin: 0 0 10px;
+            color: var(--accent);
+            font-size: 13px;
+            font-weight: 700;
+            letter-spacing: .08em;
+            text-transform: uppercase;
+        }
+        h1 { margin: 0; font-size: clamp(32px, 6vw, 46px); letter-spacing: -.04em; }
+        .intro { margin: 12px 0 28px; color: var(--muted); line-height: 1.6; }
+        nav {
+            width: min(calc(50vw - var(--page-gutter)), 560px);
+            display: grid;
+            gap: 10px;
+        }
+        .group-label {
+            margin: 10px 0 0;
+            color: var(--muted);
+            font-size: 12px;
+            font-weight: 700;
+            letter-spacing: .06em;
+            text-transform: uppercase;
+        }
+        button {
+            width: 100%;
+            min-height: 54px;
+            padding: 12px 16px;
+            border: 1px solid var(--line);
+            border-radius: 10px;
+            background: #fff;
+            color: var(--text);
+            font: inherit;
+            font-weight: 600;
+            text-align: left;
+            cursor: pointer;
+            transition: background .15s, border-color .15s, transform .15s;
+        }
+        button:hover { background: #f7f9fc; border-color: #b8c9ec; transform: translateX(2px); }
+        button:focus-visible { outline: 3px solid #a9c5ff; outline-offset: 2px; }
+        .subitem { margin-left: 14px; width: calc(100% - 14px); }
+        #status { min-height: 20px; margin: 16px 0 0; color: var(--muted); font-size: 13px; }
+        @media (max-width: 640px) {
+            :root { --page-gutter: 18px; }
+            body { padding: 32px var(--page-gutter); }
+            main { width: 100%; }
+        }
+    </style>
+</head>
+<body>
+    <main>
+        <p class="eyebrow">OutFera browser</p>
+        <h1>Settings</h1>
+        <p class="intro">Choose a setting to open its controls in the panel on the right.</p>
+        <nav aria-label="Settings">
+            <p class="group-label">Data and History</p>
+            <button type="button" data-section="data">Data and History</button>
+            <button type="button" class="subitem" data-section="passwords">Manage Passwords</button>
+            <button type="button" class="subitem" data-section="history">History</button>
+            <p class="group-label">More Settings</p>
+            <button type="button" data-section="search">Search Engine</button>
+            <button type="button" data-section="homepage">Home Page</button>
+            <button type="button" data-section="security">Security Settings</button>
+        </nav>
+        <p id="status" role="status" aria-live="polite"></p>
+    </main>
+    <script>
+        var bridge = null;
+        var status = document.getElementById('status');
+
+        document.querySelectorAll('button[data-section]').forEach(function (button) {
+            button.addEventListener('click', function () {
+                if (!bridge) {
+                    status.textContent = 'Settings are unavailable in this browsing mode.';
+                    return;
+                }
+                bridge.open_settings_sidebar(button.dataset.section);
+            });
+        });
+
+        if (typeof QWebChannel !== 'undefined' && window.qt && qt.webChannelTransport) {
+            new QWebChannel(qt.webChannelTransport, function (channel) {
+                bridge = channel.objects.pybridge;
+            });
+        } else {
+            status.textContent = 'Settings are only available inside OutFera.';
+        }
+    </script>
+</body>
+</html>

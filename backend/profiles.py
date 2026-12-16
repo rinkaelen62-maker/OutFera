@@ -79,6 +79,10 @@ class ProfileService:
     def normal(self):
         return self._normal
 
+    @property
+    def active_profiles(self):
+        return tuple(profile for profile in (self._normal, self._incognito) if profile is not None)
+
     def acquire(self, is_incognito):
         if not is_incognito:
             return self._normal

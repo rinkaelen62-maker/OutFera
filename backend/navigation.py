@@ -20,8 +20,8 @@ class InternalPlan:
 
 
 class NavigationService:
-    TYPED_INTERNAL_PAGES = ("home", "history", "passwords")  # what outfera://... may open
-    PRIVATE_DATA_PAGES = ("history", "passwords")            # never shown inside incognito tabs
+    TYPED_INTERNAL_PAGES = ("home", "history", "passwords", "settings")
+    PRIVATE_DATA_PAGES = ("history", "passwords", "settings")
 
     def __init__(self, search):
         self._search = search  # SearchEngineManager

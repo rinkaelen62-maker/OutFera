@@ -16,8 +16,11 @@ install -m 644 "$SOURCE_DIR/home.html" "$APP_DIR/home.html"
 install -m 644 "$SOURCE_DIR/history.html" "$APP_DIR/history.html"
 install -m 644 "$SOURCE_DIR/passwords.html" "$APP_DIR/passwords.html"
 install -m 644 "$SOURCE_DIR/incognito.html" "$APP_DIR/incognito.html"
+install -m 644 "$SOURCE_DIR/settings.html" "$APP_DIR/settings.html"
 mkdir -p "$APP_DIR/backend"
 cp -R "$SOURCE_DIR/backend/." "$APP_DIR/backend/"
+mkdir -p "$APP_DIR/wallpapers"
+cp -R "$SOURCE_DIR/wallpapers/." "$APP_DIR/wallpapers/"
 
 cat > "$BIN_DIR/outfera" <<EOF
 #!/bin/sh
@@ -34,11 +37,13 @@ Name=OutFera
 GenericName=Web Browser
 Comment=Browse the web with privacy protections
 Exec="$EXEC_PATH"
-Icon="$ICON_PATH"
+Icon=$ICON_PATH
 Terminal=false
 StartupNotify=true
+StartupWMClass=outfera
 Categories=Network;WebBrowser;
 Keywords=Browser;Internet;Web;
 EOF
+chmod 755 "$APPLICATIONS_DIR/outfera.desktop"
 
 printf 'OutFera installed. Open it from your applications menu or run %s\n' "$BIN_DIR/outfera"

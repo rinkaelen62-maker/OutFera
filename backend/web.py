@@ -32,6 +32,10 @@ class UiHooks(Protocol):
         """Open a new empty tab (same mode as the opener) and return its page."""
         ...
 
+    def open_settings_sidebar(self, section: str) -> None:
+        """Open a section in the panel requested by the trusted Settings page."""
+        ...
+
     def show_message(self, text: str) -> None:
         """Show a short, non-blocking message (e.g. in a status bar)."""
         ...
@@ -51,7 +55,7 @@ class OutFeraPage(QWebEnginePage):
     """One page per tab. Handles pop-ups, site permissions and certificate errors, and gives
     the data bridge ONLY to our own internal pages."""
 
-    DATA_PAGES = ("home", "history", "passwords")
+    DATA_PAGES = ("home", "history", "passwords", "settings")
 
     def __init__(self, profile, parent, services, hooks, is_incognito):
         # parent must be a QObject (the window): it owns the page's C++ object.

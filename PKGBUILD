@@ -38,11 +38,14 @@ package() {
   install -Dm644 "${source_dir}/main.py" "${app_dir}/main.py"
   install -Dm644 "${source_dir}/sidebar.py" "${app_dir}/sidebar.py"
   install -Dm644 "${source_dir}/tab_tooltip.py" "${app_dir}/tab_tooltip.py"
+  install -Dm644 "${source_dir}/Designer.png" "${app_dir}/Designer.png"
   install -Dm644 "${source_dir}/home.html" "${app_dir}/home.html"
   install -Dm644 "${source_dir}/history.html" "${app_dir}/history.html"
   install -Dm644 "${source_dir}/passwords.html" "${app_dir}/passwords.html"
   install -Dm644 "${source_dir}/incognito.html" "${app_dir}/incognito.html"
+  install -Dm644 "${source_dir}/settings.html" "${app_dir}/settings.html"
   cp -r "${source_dir}/backend" "${app_dir}/backend"
+  cp -r "${source_dir}/wallpapers" "${app_dir}/wallpapers"
 
   install -d "${pkgdir}/usr/bin" "${pkgdir}/usr/share/applications"
   cat > "${pkgdir}/usr/bin/outfera" <<'EOF'
@@ -61,6 +64,7 @@ Exec=outfera
 Icon=outfera
 Terminal=false
 StartupNotify=true
+StartupWMClass=outfera
 Categories=Network;WebBrowser;
 Keywords=Browser;Internet;Web;
 EOF

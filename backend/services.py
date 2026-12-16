@@ -15,7 +15,8 @@ import os
 
 from .config import data_dir
 from .data_store import (
-    HistoryManager, PasswordManager, SearchEngineManager, SettingsManager, ShortcutManager,
+    HistoryManager, HomepageManager, PasswordManager, SearchEngineManager, SettingsManager,
+    ShortcutManager,
 )
 from .downloads import DownloadPolicy
 from .navigation import NavigationService
@@ -33,10 +34,14 @@ class PrivacyService:
     def __init__(self, profiles):
         self._profiles = profiles
 
+    def clear_cache(self):
+        for profile in self._profiles.active_profiles:
+            profile.clearHttpCache()
+
     def clear_cache_and_cookies(self):
-        profile = self._profiles.normal
-        profile.clearHttpCache()
-        profile.cookieStore().deleteAllCookies()
+        for profile in self._profiles.active_profiles:
+            profile.clearHttpCache()
+            profile.cookieStore().deleteAllCookies()
 
 
 class Services:
@@ -44,6 +49,7 @@ class Services:
         # options and data
         self.settings = SettingsManager()
         self.history = HistoryManager()
+        self.homepage = HomepageManager()
         self.shortcuts = ShortcutManager()
         self.passwords = PasswordManager()
         self.search = SearchEngineManager()
@@ -77,6 +83,18 @@ class Services:
         """key: one of PRIVACY_OPTIONS. Takes effect immediately and survives a restart."""
         return key in PRIVACY_OPTIONS and self.settings.set(key, bool(enabled))
 
+    def blocked_domains(self):
+        return self.trackers.domains()
+
+    def custom_blocked_domains(self):
+        return self.trackers.custom_domains()
+
+    def add_blocked_domain(self, domain):
+        return self.trackers.add_custom_domain(domain)
+
+    def remove_blocked_domain(self, domain):
+        return self.trackers.remove_custom_domain(domain)
+
     @property
     def blocked_tracker_count(self):
         return self._request_filter.blocked_count
@@ -91,8 +109,10 @@ class Services:
 
     # ---- tabs and history
     def set_performance_mode(self, mode):
+        if mode not in self.settings.PERFORMANCE_MODES:
+            return False
         self.tabs.set_mode(mode)
-        self.settings.set("performance_mode", mode)
+        return self.settings.set("performance_mode", mode)
 
     def record_visit(self, title, url, is_incognito, ok):
         """The one place that decides what goes into history:

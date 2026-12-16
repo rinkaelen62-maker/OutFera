@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.rinkaelen62maker.OutFera</id>
+  <name>OutFera</name>
+  <summary>A web browser focused on a distinctive user interface</summary>
+  <description>
+    <p>OutFera is a desktop web browser built with Python, PySide6, and Qt WebEngine.</p>
+  </description>
+  <launchable type="desktop-id">io.github.rinkaelen62maker.OutFera.desktop</launchable>
+  <metadata_license>CC0-1.0</metadata_license>
+</component>

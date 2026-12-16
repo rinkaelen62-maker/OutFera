@@ -1,0 +1,3 @@
+# PySide6 and Qt WebEngine are supplied together by io.qt.PySide.BaseApp.
+keyring==25.7.0
+psutil==7.2.2

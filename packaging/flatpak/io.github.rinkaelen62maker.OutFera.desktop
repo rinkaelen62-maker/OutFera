@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=OutFera
+GenericName=Web Browser
+Comment=Browse the web with privacy protections
+Exec=outfera
+Icon=io.github.rinkaelen62maker.OutFera
+Terminal=false
+StartupNotify=true
+StartupWMClass=outfera
+Categories=Network;WebBrowser;
+Keywords=Browser;Internet;Web;

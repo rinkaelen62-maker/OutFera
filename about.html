@@ -16,14 +16,14 @@
         <li>GPU usage can be relatively high on some devices or websites, which may affect power consumption and performance.</li>
     </ul>
 
-    <h2>Search with Brave</h2>
-    <p>OutFera uses Brave Search as its built-in search engine. You can adjust Brave Search's available filtering preferences here:</p>
+    <h2>Search Engines</h2>
+    <p>OutFera does not provide its own search index or search service. Brave Search is included as an available option and is the default for a new setup. You can add another search engine manually:</p>
     <ol>
-        <li>Open <strong>Settings</strong> in OutFera.</li>
-        <li>Select <strong>Search Engine</strong>.</li>
-        <li>Open <strong>Brave Search Settings</strong>.</li>
-        <li>Find the <strong>Filter</strong> section and choose the preference you want.</li>
+        <li>Open <strong>Settings</strong> and select <strong>Search Engine</strong>.</li>
+        <li>Enter the search engine's name and search URL template. The template must contain <code>%s</code> exactly once where the search terms should go (for example, <code>https://example.com/search?q=%s</code>).</li>
+        <li>Select <strong>Add Search Engine</strong>, then choose it from the list to make it your default.</li>
     </ol>
+    <p>Search results, appearance, availability, and speed depend on the search provider. Your searches are sent to the provider you select. To adjust Brave Search's available filtering preferences, choose <strong>Brave Search Settings</strong> from the Search Engine settings.</p>
     <h2>Privacy & Data Handling</h2>
     <ul>
         <li><strong>Local Storage:</strong> Regular mode stores cookies, cache, and site data; browsing history records pages that load successfully. Settings, search engines, shortcuts, and related data are also stored locally.</li>

@@ -111,7 +111,7 @@ class SettingsSidebar(QWidget):
         self.engine_name = QLineEdit()
         self.engine_name.setPlaceholderText("Engine name")
         self.engine_url = QLineEdit()
-        self.engine_url.setPlaceholderText("Search URL with {query}")
+        self.engine_url.setPlaceholderText("Search URL with %s")
         layout.addWidget(self.engine_name)
         layout.addWidget(self.engine_url)
         self._button(layout, "Add Search Engine", self._add_search_engine)

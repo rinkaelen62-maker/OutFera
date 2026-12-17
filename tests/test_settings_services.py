@@ -45,6 +45,12 @@ class CustomBlocklistTests(unittest.TestCase):
     def tearDown(self):
         self.directory.cleanup()
 
+    def test_bundled_easyprivacy_domain_blocks_third_party_requests(self):
+        blocker = TrackerBlocker(self.path)
+
+        self.assertTrue(blocker.is_blocked("cdn.0stats.com", "news.example"))
+        self.assertFalse(blocker.is_blocked("cdn.0stats.com", "www.0stats.com"))
+
     def test_custom_domain_is_blocked_persisted_and_removable(self):
         blocker = TrackerBlocker(self.path)
 

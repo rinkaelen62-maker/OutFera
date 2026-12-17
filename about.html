@@ -24,5 +24,13 @@
         <li>Open <strong>Brave Search Settings</strong>.</li>
         <li>Find the <strong>Filter</strong> section and choose the preference you want.</li>
     </ol>
+    <h2>Privacy & Data Handling</h2>
+    <ul>
+        <li><strong>Local Storage:</strong> Regular mode stores cookies, cache, and site data; browsing history records pages that load successfully. Settings, search engines, shortcuts, and related data are also stored locally.</li>
+        <li><strong>Passwords:</strong> Passwords are stored in your system keyring, while metadata such as site, URL, and username is stored locally. When copied, the clipboard is automatically cleared after 30 seconds if its contents have not changed.</li>
+        <li><strong>Network:</strong> Searches are sent to your selected search engine (Brave by default), and visited websites receive normal browser connections. There is no explicit telemetry code in the repository, though runtime network traffic has not been formally audited yet.</li>
+        <li><strong>Incognito Mode:</strong> History is not recorded, the session profile runs in memory, and downloads are currently blocked. This mode does not provide network anonymity—websites still receive connections directly from your device.</li>
+        <li><strong>Protections & Limitations:</strong> Third-party cookies are blocked by default, sites requesting camera, microphone, or location access require permission, and certificate errors are generally rejected. The tracker list does not cover every EasyPrivacy rule, and GPC (Global Privacy Control) does not force websites to honor the signal.</li>
+    </ul>
 </body>
 </html>

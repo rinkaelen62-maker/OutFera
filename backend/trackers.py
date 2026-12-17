@@ -1,29 +1,54 @@
-"""Tracker blocking: which network requests belong to known advertising/tracking companies.
+"""Tracker blocking using a bundled EasyPrivacy domain subset and user additions.
 
-Pure Python (no Qt). The list below is a SMALL, conservative starting point made of
-well-known ad and analytics domains. It is not a replacement for a maintained list.
-Add your own domains (one per line, "#" starts a comment) to blocklist.txt in the data folder.
+Pure Python (no Qt). The bundled list contains only exact third-party domain rules,
+not the full EasyPrivacy filter syntax. Add user domains to blocklist.txt in the data folder.
 
 Only requests to OTHER sites are blocked: opening one of these companies' own websites
 works normally, and the page you navigate to is never blocked.
 """
+import ipaddress
 import os
 import re
 import tempfile
 
-DEFAULT_BLOCKLIST = frozenset("""
-doubleclick.net googlesyndication.com googleadservices.com google-analytics.com
-adservice.google.com 2mdn.net scorecardresearch.com quantserve.com quantcount.com
-hotjar.com hotjar.io fullstory.com mouseflow.com crazyegg.com luckyorange.com clarity.ms
-mixpanel.com bat.bing.com criteo.com criteo.net taboola.com outbrain.com adnxs.com
-rubiconproject.com pubmatic.com openx.net casalemedia.com amazon-adsystem.com moatads.com
-adsrvr.org demdex.net omtrdc.net 2o7.net krxd.net bluekai.com everesttech.net mathtag.com
-bidswitch.net smartadserver.com yieldmo.com 33across.com sharethrough.com tapad.com
-agkn.com rlcdn.com adform.net serving-sys.com ads-twitter.com media.net
-""".split())
-
 _DOMAIN = re.compile(r"^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$")
 _HOSTS_FILE_ADDRESSES = ("0.0.0.0", "127.0.0.1")
+_DEFAULT_BLOCKLIST_PATH = os.path.join(os.path.dirname(__file__), "default_blocklist.txt")
+
+
+def _load_default_blocklist():
+    try:
+        with open(_DEFAULT_BLOCKLIST_PATH, "r", encoding="utf-8") as blocklist:
+            domains = {
+                entry for line in blocklist
+                if (entry := line.split("#", 1)[0].strip().lower())
+            }
+    except (OSError, UnicodeDecodeError) as error:
+        raise RuntimeError("Could not read the bundled tracker blocklist.") from error
+
+    invalid = sorted(domain for domain in domains if not _DOMAIN.fullmatch(domain))
+    invalid.extend(
+        domain for domain in domains
+        if _DOMAIN.fullmatch(domain)
+        and _is_ip_address(domain)
+    )
+    invalid.sort()
+    if invalid:
+        raise ValueError(f"Invalid domain in bundled tracker blocklist: {invalid[0]}")
+    if not domains:
+        raise ValueError("The bundled tracker blocklist is empty.")
+    return frozenset(domains)
+
+
+def _is_ip_address(value):
+    try:
+        ipaddress.ip_address(value)
+    except ValueError:
+        return False
+    return True
+
+
+DEFAULT_BLOCKLIST = _load_default_blocklist()
 
 
 class TrackerBlocker:

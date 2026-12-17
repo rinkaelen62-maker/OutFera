@@ -161,6 +161,10 @@ class DownloadController:
         if hooks is None:
             request.cancel()
             return
+        if is_incognito:
+            request.cancel()
+            hooks.show_message("Downloads are disabled in Incognito mode.")
+            return
 
         url = request.url()
         origin = url.host() or url.toString()

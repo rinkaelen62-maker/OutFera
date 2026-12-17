@@ -26,6 +26,27 @@ The app's remaining Python dependencies are pinned separately.
 The PySide BaseApp branch must match the KDE runtime branch. It supplies Qt
 WebEngine; do not install a second PySide6/Qt wheel set into the app.
 
+## Updating the package
+
+For ordinary OutFera code or UI changes, keep the same App ID and update the
+application files in the repository as usual. The manifest reads them from
+the repository root, so no packaging layout change or dependency regeneration
+is needed:
+
+```sh
+./packaging/flatpak/build-bundle.sh
+```
+
+When a direct Python dependency changes, update its pinned version in
+`requirements-flatpak.txt`, then regenerate the hashed dependency sources with
+`update-python-dependencies.sh` using the matching KDE SDK. Rebuild the bundle
+afterward. Keep `python-dependencies.json` in sync with the requirements file.
+
+Keep `io.github.rinkaelen62maker.OutFera` stable so future releases update the
+same installed app. If publishing through Flathub later, the local source
+definition will need to point to a pinned release or commit; the app ID,
+dependency list, desktop entry, and most of this packaging layout can remain.
+
 ## Build and install
 
 Install Flatpak Builder and the KDE 6.11 SDK, then generate the dependency
@@ -45,6 +66,16 @@ The manifest resolves its local source directory relative to its own location,
 so `path: ../..` points to the repository root. The helper installs into the
 current user's Flatpak installation; it does not modify the Arch `PKGBUILD` or
 require administrator access.
+
+## Bundled tracker list
+
+OutFera ships an offline subset of EasyPrivacy in
+`backend/default_blocklist.txt`; the list's source revision and license
+attribution are recorded in its header. The browser does not download filter
+lists at runtime. To refresh the bundled list before a release, run
+`python3 tools/update_tracker_blocklist.py`, review the generated changes, and
+include them with the app update. OutFera uses only exact third-party domain
+rules from the upstream list, so this is not the full EasyPrivacy rule set.
 
 Create a distributable bundle without installing the app locally:
 

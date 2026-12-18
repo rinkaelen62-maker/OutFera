@@ -10,6 +10,58 @@ from backend.data_store import PasswordManager
 
 
 class PasswordManagerAvailabilityTests(unittest.TestCase):
+    def test_autofill_matches_only_the_exact_https_origin(self):
+        with tempfile.TemporaryDirectory() as data_dir:
+            with mock.patch.dict(os.environ, {"OUTFERA_DATA_DIR": data_dir}):
+                manager = PasswordManager()
+                manager._store.save([
+                    {
+                        "id": "github",
+                        "site": "GitHub",
+                        "url": "https://github.com/login",
+                        "username": "user",
+                    },
+                    {
+                        "id": "subdomain",
+                        "site": "GitHub Enterprise",
+                        "url": "https://enterprise.github.com",
+                        "username": "other",
+                    },
+                ])
+
+                self.assertEqual(
+                    [entry["id"] for entry in manager.matching_entries(
+                        "https://github.com/session?next=%2F"
+                    )],
+                    ["github"],
+                )
+                self.assertEqual(
+                    manager.matching_entries("http://github.com/login"),
+                    [],
+                )
+                self.assertEqual(
+                    manager.matching_entries("https://enterprise.github.com"),
+                    [manager.list_entries()[1]],
+                )
+
+    def test_autofill_password_lookup_rejects_an_unmatched_origin(self):
+        with tempfile.TemporaryDirectory() as data_dir:
+            with mock.patch.dict(os.environ, {"OUTFERA_DATA_DIR": data_dir}):
+                manager = PasswordManager()
+                manager._store.save([{
+                    "id": "github",
+                    "site": "GitHub",
+                    "url": "https://github.com",
+                    "username": "user",
+                }])
+                with mock.patch.object(manager, "get_password") as get_password:
+                    password = manager.get_password_for_url(
+                        "github", "https://evil.example"
+                    )
+
+        self.assertIsNone(password)
+        get_password.assert_not_called()
+
     def test_password_status_exposes_the_missing_backend_reason(self):
         manager = SimpleNamespace(
             availability_error=lambda: "Install python-keyring."

@@ -6,9 +6,18 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 from PySide6.QtCore import QEvent, Qt
 from PySide6.QtGui import QHelpEvent
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QApplication, QLabel, QLineEdit, QMenu, QToolButton, QWidget
+from PySide6.QtWidgets import (
+    QApplication,
+    QLabel,
+    QLineEdit,
+    QMenu,
+    QPushButton,
+    QToolButton,
+    QWidget,
+)
 
 from outfera_ui import BrowserMenuActions, BrowserShortcutActions
+from outfera_ui.qt.autofill import AutofillOffer
 from outfera_ui.qt.content_area import BrowserContentArea
 from outfera_ui.qt.controls import ToggleSwitch
 from outfera_ui.qt.menu import build_browser_menu
@@ -133,6 +142,45 @@ class OutFeraUiComponentTests(unittest.TestCase):
 
         area.set_sidebar_visible(True, close_on_outside_click=False)
         self.assertFalse(area.click_catcher.isVisible())
+        area.close()
+
+    def test_autofill_offer_emits_the_selected_saved_login(self):
+        offer = AutofillOffer(
+            "github.com",
+            [
+                {"id": "first", "site": "GitHub", "username": "first@example.com"},
+                {"id": "second", "site": "GitHub", "username": "second@example.com"},
+            ],
+        )
+        selected = []
+        dismissed = []
+        offer.fill_requested.connect(selected.append)
+        offer.dismissed.connect(lambda: dismissed.append(True))
+        offer.account_combo.setCurrentIndex(1)
+
+        buttons = offer.findChildren(QPushButton)
+        next(button for button in buttons if button.text() == "Autofill").click()
+
+        self.assertEqual(selected, ["second"])
+        self.assertEqual(dismissed, [True])
+        offer.close()
+
+    def test_autofill_offer_is_positioned_over_the_browser_content(self):
+        area = BrowserContentArea(QWidget(), QWidget())
+        area.resize(800, 600)
+        area.show()
+        offer = AutofillOffer(
+            "github.com",
+            [{"id": "github", "site": "GitHub", "username": "user"}],
+        )
+
+        area.show_autofill_offer(offer)
+        self.app.processEvents()
+
+        self.assertTrue(offer.isVisible())
+        self.assertEqual(offer.y(), 18)
+        self.assertEqual(offer.x(), area.width() - offer.width() - 18)
+        area.hide_autofill_offer()
         area.close()
 
     def test_browser_menu_actions_and_performance_mode_selection(self):

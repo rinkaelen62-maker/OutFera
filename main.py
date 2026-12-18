@@ -7,10 +7,13 @@ sidebar.py, outfera_ui and the *.html pages.
 import sys
 
 from PySide6.QtCore import QTimer, QUrl
+from PySide6.QtWebEngineCore import QWebEngineScript
 from PySide6.QtWebEngineWidgets import QWebEngineView
 from PySide6.QtWidgets import QApplication, QMainWindow
 
+from backend.autofill import LOGIN_FORM_PROBE_SCRIPT, build_fill_script
 from backend.config import APP_NAME, window_title
+from backend.data_store import secure_origin
 from backend.pages import internal_page_name, internal_page_url, url_to_str
 from backend.services import Services
 from backend.tabs import TabInfo
@@ -22,6 +25,7 @@ from outfera_ui import (
     DialogSpec,
 )
 from outfera_ui.qt.content_area import BrowserContentArea
+from outfera_ui.qt.autofill import AutofillOffer
 from outfera_ui.qt.dialogs import show_dialog
 from outfera_ui.qt.menu import build_browser_menu
 from outfera_ui.qt.shortcuts import install_browser_shortcuts
@@ -51,6 +55,10 @@ class OutFeraBrowser(QMainWindow):
 
         self._last_tab_id = None
         self._settings_sidebar_tab_id = None
+        self._autofill_scan_tokens = {}
+        self._autofill_dismissed_pages = set()
+        self._autofill_offer_browser = None
+        self._autofill_offer_url = None
 
         self._build_ui()
         self.add_new_tab()
@@ -226,6 +234,7 @@ class OutFeraBrowser(QMainWindow):
 
     def set_sidebar_visible(self, visible):
         if visible:
+            self._hide_autofill_offer()
             browser = self.current_browser()
             if self._settings_sidebar_tab_id is None and browser is not None:
                 self._settings_sidebar_tab_id = browser.tab_id
@@ -304,6 +313,11 @@ class OutFeraBrowser(QMainWindow):
 
     def _dispose_tab(self, widget):
         """Fully release a closed tab (stops audio/video and frees memory)."""
+        self._autofill_scan_tokens.pop(widget.tab_id, None)
+        self._autofill_dismissed_pages = {
+            key for key in self._autofill_dismissed_pages if key[0] != widget.tab_id
+        }
+        self._hide_autofill_offer(widget)
         try:
             widget.titleChanged.disconnect()
             widget.urlChanged.disconnect()
@@ -347,7 +361,10 @@ class OutFeraBrowser(QMainWindow):
         self.services.tabs.switch(self._last_tab_id, current_id)
         self._last_tab_id = current_id
         if current is None:
+            self._hide_autofill_offer()
             return
+        if current is not self._autofill_offer_browser:
+            self._hide_autofill_offer()
         if self.sidebar.isVisible() and current.tab_id != self._settings_sidebar_tab_id:
             self.set_sidebar_visible(False)
 
@@ -355,6 +372,7 @@ class OutFeraBrowser(QMainWindow):
         if url:
             current.setUrl(QUrl(url))
         self.update_url_bar(current, force=True)
+        self._schedule_autofill_scan(current)
 
     def _tab_info(self, browser, active):
         """Facts the backend needs about one tab (the backend decides, we only report)."""
@@ -454,8 +472,16 @@ class OutFeraBrowser(QMainWindow):
     # ------------------------------------------------- history & tab titles
     def on_load_finished(self, browser, ok):
         self.services.record_visit(browser.title(), url_to_str(browser.url()), browser.is_incognito, ok)
+        if ok:
+            self._schedule_autofill_scan(browser)
 
     def on_url_changed(self, browser):
+        self._hide_autofill_offer(browser)
+        page_url = browser.url().toString()
+        self._autofill_dismissed_pages = {
+            key for key in self._autofill_dismissed_pages
+            if key[0] != browser.tab_id or key[1] == page_url
+        }
         if (
             self.sidebar.isVisible()
             and browser.tab_id == self._settings_sidebar_tab_id
@@ -464,6 +490,162 @@ class OutFeraBrowser(QMainWindow):
             self.set_sidebar_visible(False)
         if browser == self.current_browser():
             self.update_url_bar(browser)
+            self._schedule_autofill_scan(browser)
+
+    def _schedule_autofill_scan(self, browser):
+        token = object()
+        self._autofill_scan_tokens[browser.tab_id] = token
+        if browser.is_incognito:
+            return
+        page_url = browser.url().toString()
+        if (browser.tab_id, page_url) in self._autofill_dismissed_pages:
+            return
+        if secure_origin(page_url) is None:
+            return
+        if not self.services.passwords.available():
+            return
+        if not self.services.passwords.matching_entries(page_url):
+            return
+
+        QTimer.singleShot(
+            500,
+            lambda b=browser, url=page_url, scan_token=token:
+                self._scan_login_form(b, url, scan_token),
+        )
+
+    def _scan_login_form(self, browser, page_url, token):
+        if (
+            self._autofill_scan_tokens.get(browser.tab_id) is not token
+            or browser != self.current_browser()
+            or browser.is_incognito
+            or browser.url().toString() != page_url
+            or self.tabs.indexOf(browser) < 0
+        ):
+            return
+        if not self.services.passwords.matching_entries(page_url):
+            return
+        browser.page().runJavaScript(
+            LOGIN_FORM_PROBE_SCRIPT,
+            int(QWebEngineScript.ScriptWorldId.ApplicationWorld),
+            lambda detected, b=browser, url=page_url, scan_token=token:
+                self._on_login_form_probe(b, url, scan_token, detected),
+        )
+
+    def _on_login_form_probe(self, browser, page_url, token, detected):
+        if (
+            self._autofill_scan_tokens.get(browser.tab_id) is not token
+            or browser != self.current_browser()
+            or browser.is_incognito
+            or browser.url().toString() != page_url
+            or self.tabs.indexOf(browser) < 0
+        ):
+            return
+        if not detected:
+            QTimer.singleShot(
+                1500,
+                lambda b=browser, url=page_url, scan_token=token:
+                    self._scan_login_form(b, url, scan_token),
+            )
+            return
+        entries = self.services.passwords.matching_entries(page_url)
+        if not entries:
+            return
+        if (
+            self._autofill_offer_browser is browser
+            and self._autofill_offer_url == page_url
+        ):
+            return
+        self._autofill_scan_tokens.pop(browser.tab_id, None)
+        offer = AutofillOffer(browser.url().host(), entries)
+        self._autofill_offer_browser = browser
+        self._autofill_offer_url = page_url
+        offer.fill_requested.connect(
+            lambda entry_id, b=browser, url=page_url:
+                self._fill_saved_login(b, url, entry_id)
+        )
+        offer.dismissed.connect(lambda current=offer: self._dismiss_autofill_offer(current))
+        self.content_area.show_autofill_offer(offer)
+
+    def _dismiss_autofill_offer(self, offer):
+        if self.content_area.autofill_offer is not offer:
+            return
+        if self._autofill_offer_browser is not None and self._autofill_offer_url is not None:
+            tab_id = self._autofill_offer_browser.tab_id
+            self._autofill_dismissed_pages.add((tab_id, self._autofill_offer_url))
+            self._autofill_scan_tokens.pop(tab_id, None)
+        self._autofill_offer_browser = None
+        self._autofill_offer_url = None
+        self.content_area.hide_autofill_offer()
+
+    def _hide_autofill_offer(self, browser=None):
+        if browser is not None and browser is not self._autofill_offer_browser:
+            return
+        self._autofill_offer_browser = None
+        self._autofill_offer_url = None
+        self.content_area.hide_autofill_offer()
+
+    def _fill_saved_login(self, browser, page_url, entry_id):
+        if (
+            browser is not self.current_browser()
+            or browser.is_incognito
+            or self.tabs.indexOf(browser) < 0
+            or browser.url().toString() != page_url
+        ):
+            return
+        entries = self.services.passwords.matching_entries(page_url)
+        entry = next((item for item in entries if item["id"] == entry_id), None)
+        if entry is None:
+            self.show_message("That saved login no longer matches this page.")
+            return
+
+        origin = secure_origin(page_url)
+        if origin is None:
+            return
+
+        browser.page().runJavaScript(
+            LOGIN_FORM_PROBE_SCRIPT,
+            int(QWebEngineScript.ScriptWorldId.ApplicationWorld),
+            lambda detected, b=browser, url=page_url, saved_entry=entry,
+                expected_origin=origin:
+                    self._complete_saved_login_fill(
+                        b, url, saved_entry, expected_origin, detected
+                    ),
+        )
+
+    def _complete_saved_login_fill(self, browser, page_url, entry, origin, detected):
+        if (
+            not detected
+            or browser is not self.current_browser()
+            or browser.is_incognito
+            or self.tabs.indexOf(browser) < 0
+            or browser.url().toString() != page_url
+            or secure_origin(browser.url().toString()) != origin
+        ):
+            self.show_message("No login form is available on this page.")
+            return
+        password = self.services.passwords.get_password_for_url(entry["id"], page_url)
+        if not password:
+            self.show_warning(
+                "Autofill",
+                "OutFera could not read this password from the system keyring.",
+            )
+            return
+
+        script = build_fill_script(entry["username"], password, origin)
+        browser.page().runJavaScript(
+            script,
+            int(QWebEngineScript.ScriptWorldId.ApplicationWorld),
+            lambda filled, b=browser, url=page_url:
+                self._on_saved_login_filled(b, url, filled),
+        )
+
+    def _on_saved_login_filled(self, browser, page_url, filled):
+        if browser.url().toString() != page_url:
+            return
+        if filled:
+            self.show_message("Login filled. Review it before submitting.")
+        else:
+            self.show_message("No login form is available on this page.")
 
     def update_tab_title(self, browser, title):
         index = self.tabs.indexOf(browser)

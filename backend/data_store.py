@@ -50,6 +50,26 @@ def normalize_web_url(text):
     return text
 
 
+def secure_origin(url):
+    """Canonical HTTPS origin for password autofill, or None for other URLs."""
+    try:
+        parts = urlsplit(url or "")
+        host = parts.hostname
+        port = parts.port
+    except ValueError:
+        return None
+    if parts.scheme.lower() != "https" or not host or parts.username or parts.password:
+        return None
+    try:
+        host = host.rstrip(".").encode("idna").decode("ascii").lower()
+    except UnicodeError:
+        return None
+    if not host:
+        return None
+    port = port or 443
+    return f"https://{host}" + (f":{port}" if port != 443 else "")
+
+
 # ------------------------------------------------------------ safe JSON files
 class JsonStore:
     """A JSON file that is written atomically (no half-written files after a crash)."""
@@ -450,6 +470,15 @@ class PasswordManager:
                 })
         return entries
 
+    def matching_entries(self, url):
+        origin = secure_origin(url)
+        if origin is None:
+            return []
+        return [
+            entry for entry in self.list_entries()
+            if secure_origin(entry["url"]) == origin
+        ]
+
     def add(self, site, url, username, password):
         """Returns (ok, error_message)."""
         unavailable_reason = self.availability_error()
@@ -507,3 +536,8 @@ class PasswordManager:
             return keyring.get_password(self.SERVICE, entry_id)
         except Exception:
             return None
+
+    def get_password_for_url(self, entry_id, url):
+        if not any(entry["id"] == entry_id for entry in self.matching_entries(url)):
+            return None
+        return self.get_password(entry_id)

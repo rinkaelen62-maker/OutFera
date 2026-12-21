@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src file:; style-src 'unsafe-inline'; script-src 'unsafe-inline' qrc:; form-action 'none'">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src file: https:; style-src 'unsafe-inline'; script-src 'unsafe-inline' qrc:; form-action 'none'">
     <title>New Tab</title>
     <script src="qrc:///qtwebchannel/qwebchannel.js"></script>
     <style>
@@ -49,11 +49,12 @@
             text-shadow: 0 1px 5px rgba(255, 255, 255, .9);
         }
         .grid {
-            display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px;
+            display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 16px;
             width: 100%; max-width: 640px;
         }
         .card {
-            position: relative; isolation: isolate;
+            position: relative; isolation: isolate; align-self: start;
+            aspect-ratio: 1;
             background:
                 radial-gradient(120% 100% at 0% 0%, rgba(255, 255, 255, .62), transparent 62%),
                 radial-gradient(110% 100% at 100% 100%, rgba(157, 190, 239, .26), transparent 68%),
@@ -61,15 +62,34 @@
             color: var(--text);
             -webkit-backdrop-filter: blur(30px) saturate(185%);
             backdrop-filter: blur(30px) saturate(185%);
-            text-decoration: none; font-weight: 600; font-size: 14px;
-            padding: 22px 12px; border-radius: 14px;
+            text-decoration: none; font-weight: 500; font-size: 14px;
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            gap: 12px; min-width: 0; padding: 16px 10px; border-radius: 14px;
             border: 1px solid rgba(255, 255, 255, .72);
             box-shadow:
                 0 10px 28px rgba(28, 44, 70, .16),
                 inset 0 1px 0 rgba(255, 255, 255, .86),
                 inset 0 -1px 0 rgba(134, 160, 197, .2);
-            overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+            overflow: hidden; text-align: center;
             transition: transform .18s, background .18s, border-color .18s, box-shadow .18s;
+        }
+        .shortcut-icon {
+            position: relative; display: grid; place-items: center;
+            width: 44px; height: 44px; flex: 0 0 44px;
+            border: 1px solid rgba(255, 255, 255, .8); border-radius: 13px;
+            background: rgba(255, 255, 255, .56); color: #536274;
+            box-shadow: 0 4px 12px rgba(28, 44, 70, .12);
+            font-size: 20px; font-weight: 700;
+        }
+        .shortcut-favicon {
+            position: absolute; inset: 0; width: 100%; height: 100%;
+            padding: 9px; border-radius: inherit; background: rgba(255, 255, 255, .9);
+            object-fit: contain;
+        }
+        .shortcut-name {
+            display: -webkit-box; max-width: 100%; overflow: hidden;
+            -webkit-box-orient: vertical; -webkit-line-clamp: 2;
+            line-height: 1.25; overflow-wrap: anywhere;
         }
         .card::before {
             content: ""; position: absolute; z-index: -1; inset: 0 0 38%;
@@ -136,7 +156,32 @@
                 var card = document.createElement('a');
                 card.className = 'card';
                 card.href = href;
-                card.textContent = s.name;
+                var icon = document.createElement('span');
+                icon.className = 'shortcut-icon';
+                icon.setAttribute('aria-hidden', 'true');
+                var fallback = document.createElement('span');
+                fallback.textContent = (s.name || '?').trim().charAt(0).toUpperCase() || '?';
+                icon.appendChild(fallback);
+
+                var site = new URL(href);
+                if (site.protocol === 'https:') {
+                    var favicon = document.createElement('img');
+                    favicon.className = 'shortcut-favicon';
+                    favicon.alt = '';
+                    favicon.referrerPolicy = 'no-referrer';
+                    favicon.loading = 'lazy';
+                    favicon.src = new URL('/favicon.ico', site.origin).href;
+                    favicon.addEventListener('error', function () {
+                        favicon.hidden = true;
+                    }, { once: true });
+                    icon.appendChild(favicon);
+                }
+
+                var label = document.createElement('span');
+                label.className = 'shortcut-name';
+                label.textContent = s.name;
+                card.appendChild(icon);
+                card.appendChild(label);
                 card.title = s.name;
                 grid.appendChild(card);
             });

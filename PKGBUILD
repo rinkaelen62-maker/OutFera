@@ -16,11 +16,11 @@ optdepends=(
 )
 provides=('outfera')
 conflicts=('outfera')
-source=("outfera::git+https://github.com/rinkaelen62-maker/OutFera.git#branch=main")
+source=("outfera-src::git+https://github.com/rinkaelen62-maker/OutFera.git#branch=main")
 sha256sums=('SKIP')
 
 pkgver() {
-  cd "${srcdir}/outfera"
+  cd "${srcdir}/outfera-src"
   local base_version
   base_version=$(sed -n 's/^VERSION = "\(.*\)"/\1/p' backend/config.py)
   [[ -n "${base_version}" ]] || return 1
@@ -31,7 +31,7 @@ pkgver() {
 }
 
 package() {
-  local source_dir="${srcdir}/outfera"
+  local source_dir="${srcdir}/outfera-src"
   local app_dir="${pkgdir}/usr/lib/outfera"
 
   install -d "${app_dir}"

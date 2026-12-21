@@ -7,7 +7,7 @@ sidebar.py, outfera_ui and the *.html pages.
 import sys
 
 from PySide6.QtCore import QTimer, QUrl
-from PySide6.QtWebEngineCore import QWebEngineScript
+from PySide6.QtWebEngineCore import QWebEngineScript, QWebEngineSettings
 from PySide6.QtWebEngineWidgets import QWebEngineView
 from PySide6.QtWidgets import QApplication, QMainWindow
 
@@ -43,6 +43,7 @@ PERFORMANCE_MODES = [
     ("Saver (sleep after 5 min)", "Saver"),
     ("Performance (never sleep)", "Performance"),
 ]
+THEMED_INTERNAL_PAGES = ("home", "history", "passwords", "settings")
 
 class OutFeraBrowser(QMainWindow):
     def __init__(self, services):
@@ -306,9 +307,31 @@ class OutFeraBrowser(QMainWindow):
             self.content_area.autofill_offer.setStyleSheet(dialog_style(enabled))
         for index in range(self.tabs.count()):
             browser = self.tabs.widget(index)
-            if internal_page_name(browser.url()) is not None:
+            if internal_page_name(browser.url()) in THEMED_INTERNAL_PAGES:
                 self._apply_page_theme(browser)
         self.show_message("Dark mode enabled" if enabled else "Dark mode disabled")
+
+    def set_force_dark_mode(self, enabled):
+        attribute = getattr(QWebEngineSettings.WebAttribute, "ForceDarkMode", None)
+        if attribute is None:
+            self.show_warning(
+                "Appearance",
+                "Force dark mode is not supported by this Qt WebEngine version.",
+            )
+            self.sidebar.refresh_setting_toggles()
+            return
+        if not self.services.settings.set("force_dark_mode", enabled):
+            self.show_warning("Appearance", "Could not save the website appearance setting.")
+            self.sidebar.refresh_setting_toggles()
+            return
+        for index in range(self.tabs.count()):
+            browser = self.tabs.widget(index)
+            browser.page().set_force_dark_mode(enabled)
+        self.sidebar.set_force_dark_mode(enabled)
+        self.show_message(
+            "Force dark mode on websites enabled"
+            if enabled else "Force dark mode on websites disabled"
+        )
 
     def _apply_page_theme(self, browser):
         theme = "dark" if self.dark_mode else "light"
@@ -500,9 +523,29 @@ class OutFeraBrowser(QMainWindow):
     def on_load_finished(self, browser, ok):
         self.services.record_visit(browser.title(), url_to_str(browser.url()), browser.is_incognito, ok)
         if ok:
-            if internal_page_name(browser.url()) is not None:
+            page_name = internal_page_name(browser.url())
+            if page_name in THEMED_INTERNAL_PAGES:
                 self._apply_page_theme(browser)
+            if page_name == "home":
+                remote_access = getattr(
+                    QWebEngineSettings.WebAttribute,
+                    "LocalContentCanAccessRemoteUrls",
+                    None,
+                )
+                if remote_access is not None:
+                    browser.page().settings().setAttribute(remote_access, True)
+                QTimer.singleShot(
+                    250,
+                    lambda current=browser: self._reload_home_shortcuts(current),
+                )
             self._schedule_autofill_scan(browser)
+
+    def _reload_home_shortcuts(self, browser):
+        if internal_page_name(browser.url()) == "home":
+            browser.page().runJavaScript(
+                "if (typeof bridge !== 'undefined' && bridge && "
+                "typeof loadShortcuts === 'function') { loadShortcuts(); }"
+            )
 
     def on_url_changed(self, browser):
         self._hide_autofill_offer(browser)

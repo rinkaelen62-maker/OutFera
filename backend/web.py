@@ -61,6 +61,7 @@ class OutFeraPage(QWebEnginePage):
         # parent must be a QObject (the window): it owns the page's C++ object.
         super().__init__(profile, parent)
         self._hooks = hooks
+        self._settings = services.settings
         self.is_incognito = is_incognito
         self._channel = None
 
@@ -106,6 +107,15 @@ class OutFeraPage(QWebEnginePage):
         page = self._hooks.open_popup_tab(self.is_incognito, request.destination() == destination)
         request.openIn(page)
 
+    def set_force_dark_mode(self, enabled, url=None):
+        attribute = getattr(QWebEngineSettings.WebAttribute, "ForceDarkMode", None)
+        if attribute is None:
+            return False
+        target_url = url or self.url()
+        is_website = target_url.scheme() in ("http", "https")
+        self.settings().setAttribute(attribute, bool(enabled and is_website))
+        return True
+
     def acceptNavigationRequest(self, url, nav_type, is_main_frame):
         if is_main_frame:
             internal = internal_page_name(url)
@@ -118,7 +128,8 @@ class OutFeraPage(QWebEnginePage):
                 None,
             )
             if remote_access is not None:
-                self.settings().setAttribute(remote_access, internal == "home")
+                self.settings().setAttribute(remote_access, False)
+            self.set_force_dark_mode(self._settings.get("force_dark_mode"), url)
             # The bridge exists only while an internal data page is loading. Websites never see it.
             if self._channel is not None:
                 self.setWebChannel(self._channel if internal in self.DATA_PAGES else None)

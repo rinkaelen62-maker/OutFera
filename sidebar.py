@@ -1,5 +1,6 @@
 """Right-side settings panel opened from the internal Settings tab."""
 from PySide6.QtCore import Qt, QUrl
+from PySide6.QtWebEngineCore import QWebEngineSettings
 from PySide6.QtWebEngineWidgets import QWebEngineView
 from PySide6.QtWidgets import (
     QComboBox,
@@ -179,8 +180,22 @@ class SettingsSidebar(QWidget):
         self.dark_mode_toggle.toggled.connect(self.main.set_dark_mode)
         layout.addWidget(self.dark_mode_toggle)
         layout.addWidget(self._hint(
-            "Changes OutFera's interface and built-in pages. Websites keep their own appearance."
+            "Changes OutFera's interface and built-in pages."
         ))
+        self.force_dark_mode_toggle = ToggleSwitch("Force dark mode on websites")
+        self.force_dark_mode_toggle.toggled.connect(self.main.set_force_dark_mode)
+        supported = getattr(QWebEngineSettings.WebAttribute, "ForceDarkMode", None) is not None
+        self.force_dark_mode_toggle.setEnabled(supported)
+        layout.addWidget(self.force_dark_mode_toggle)
+        self._force_dark_mode_hint = self._hint(
+            "Experimental: Forces dark colors on websites, which may cause layout issues, "
+            "low contrast, or inverted colors on some pages."
+        )
+        if not supported:
+            self._force_dark_mode_hint.setText(
+                "This Qt WebEngine version does not support forcing dark colors on websites."
+            )
+        layout.addWidget(self._force_dark_mode_hint)
         layout.addStretch(1)
 
     @staticmethod
@@ -266,6 +281,11 @@ class SettingsSidebar(QWidget):
         self.dark_mode_toggle.blockSignals(True)
         self.dark_mode_toggle.setChecked(self.main.dark_mode)
         self.dark_mode_toggle.blockSignals(False)
+        self.force_dark_mode_toggle.blockSignals(True)
+        self.force_dark_mode_toggle.setChecked(
+            self.main.services.settings.get("force_dark_mode")
+        )
+        self.force_dark_mode_toggle.blockSignals(False)
         self.carousel_toggle.blockSignals(True)
         self.carousel_toggle.setChecked(
             self.main.services.homepage.settings()["carousel_enabled"]
@@ -287,6 +307,14 @@ class SettingsSidebar(QWidget):
             and internal_page_name(self._embedded_view.url()) is not None
         ):
             self.main._apply_page_theme(self._embedded_view)
+
+    def set_force_dark_mode(self, enabled):
+        if (
+            self._embedded_view is not None
+            and hasattr(self._embedded_view.page(), "set_force_dark_mode")
+        ):
+            self._embedded_view.page().set_force_dark_mode(enabled)
+        self.refresh_setting_toggles()
 
     def _apply_embedded_page_theme(self, loaded):
         if loaded and internal_page_name(self._embedded_view.url()) is not None:

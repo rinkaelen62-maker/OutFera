@@ -90,6 +90,14 @@ class PerformanceModePersistenceTests(unittest.TestCase):
         self.assertFalse(self.settings.set("dark_mode", "enabled"))
         self.assertFalse(self.settings.get("dark_mode"))
 
+    def test_website_force_dark_mode_is_a_separate_persisted_preference(self):
+        self.assertFalse(self.settings.get("force_dark_mode"))
+        self.assertTrue(self.settings.set("force_dark_mode", True))
+
+        reloaded = SettingsManager()
+        self.assertTrue(reloaded.get("force_dark_mode"))
+        self.assertFalse(reloaded.get("dark_mode"))
+
     def test_invalid_mode_is_rejected_without_changing_current_mode(self):
         self.assertFalse(Services.set_performance_mode(self.services, "Unknown"))
         self.assertEqual(self.tabs.mode, "Balanced")

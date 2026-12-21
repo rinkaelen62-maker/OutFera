@@ -1,5 +1,5 @@
 pkgname=outfera-git
-pkgver=1.0.r17.g67f6a03
+pkgver=1.0.r18.g51b9db1
 pkgrel=1
 pkgdesc="A privacy-focused web browser built with PySide6 (latest Git revision)"
 arch=('any')

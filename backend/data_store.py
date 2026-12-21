@@ -388,6 +388,7 @@ class SettingsManager:
         "block_trackers": True,
         "performance_mode": "Balanced",
         "dark_mode": False,
+        "force_dark_mode": False,
     }
 
     def __init__(self):

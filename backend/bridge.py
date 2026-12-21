@@ -28,7 +28,7 @@ def _clear_clipboard_if_unchanged(copied_text):
 class Bridge(QObject):
     CLIPBOARD_SECONDS = 30
     SETTINGS_SECTIONS = frozenset({
-        "data", "passwords", "history", "search", "homepage", "security",
+        "data", "passwords", "history", "search", "homepage", "security", "appearance",
     })
 
     def __init__(self, page, services):

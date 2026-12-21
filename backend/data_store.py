@@ -387,6 +387,7 @@ class SettingsManager:
         "block_third_party_cookies": True,
         "block_trackers": True,
         "performance_mode": "Balanced",
+        "dark_mode": False,
     }
 
     def __init__(self):

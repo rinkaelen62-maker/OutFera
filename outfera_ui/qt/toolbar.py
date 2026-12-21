@@ -8,13 +8,13 @@ from PySide6.QtWidgets import (
 )
 
 
-def _https_lock_icon() -> QPixmap:
+def _https_lock_icon(color) -> QPixmap:
     pixmap = QPixmap(18, 18)
     pixmap.fill(Qt.GlobalColor.transparent)
 
     painter = QPainter(pixmap)
     painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-    pen = QPen(QColor("#6e6e73"), 1.6)
+    pen = QPen(QColor(color), 1.6)
     pen.setCapStyle(Qt.PenCapStyle.RoundCap)
     pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
     painter.setPen(pen)
@@ -47,6 +47,8 @@ class BrowserToolbar(QToolBar):
         self.setFloatable(False)
 
         self._is_incognito: bool | None = None
+        self._dark_mode = False
+        self._security_state = "none"
         self._add_button("‹", "Back", self.back_requested.emit)
         self._add_button("›", "Forward", self.forward_requested.emit)
         self._add_button("↻", "Reload", self.reload_requested.emit)
@@ -54,7 +56,7 @@ class BrowserToolbar(QToolBar):
 
         self._security_label = QLabel()
         self._security_label.setObjectName("securityLabel")
-        self._https_lock_pixmap = _https_lock_icon()
+        self._https_lock_pixmap = _https_lock_icon("#6e6e73")
         self.addWidget(self._security_label)
 
         self._address_edit = QLineEdit()
@@ -96,13 +98,20 @@ class BrowserToolbar(QToolBar):
             self._address_edit.setText(text)
 
     def show_security_state(self, state: str) -> None:
+        self._security_state = state
         if state == "secure":
             tip = "Connection encrypted with HTTPS. This does not guarantee that the website itself is trustworthy."
-            style = "color: #16803c; font-weight: 600;"
+            style = (
+                "color: #81c995; font-weight: 600;"
+                if self._dark_mode else "color: #16803c; font-weight: 600;"
+            )
             self._security_label.setPixmap(self._https_lock_pixmap)
         elif state == "insecure":
             text = "Not secure"
-            style = "color: #d70015; font-weight: 600;"
+            style = (
+                "color: #f28b82; font-weight: 600;"
+                if self._dark_mode else "color: #d70015; font-weight: 600;"
+            )
             tip = "This site does not use HTTPS. Others on the network could read or change what you send."
             self._security_label.setText(text)
         else:
@@ -110,6 +119,11 @@ class BrowserToolbar(QToolBar):
             self._security_label.clear()
         self._security_label.setToolTip(tip)
         self._security_label.setStyleSheet(style)
+
+    def set_dark_mode(self, enabled: bool) -> None:
+        self._dark_mode = enabled
+        self._https_lock_pixmap = _https_lock_icon("#bdc1c6" if enabled else "#6e6e73")
+        self.show_security_state(self._security_state)
 
     def _add_button(self, text: str, tooltip: str, action: Callable[..., None]) -> None:
         button = QToolButton()

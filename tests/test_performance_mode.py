@@ -80,6 +80,16 @@ class PerformanceModePersistenceTests(unittest.TestCase):
         self.assertEqual(self.tabs.mode, "Saver")
         self.assertEqual(SettingsManager().get("performance_mode"), "Saver")
 
+    def test_dark_mode_preference_is_saved_and_restored(self):
+        self.assertFalse(self.settings.get("dark_mode"))
+        self.assertTrue(self.settings.set("dark_mode", True))
+
+        self.assertTrue(SettingsManager().get("dark_mode"))
+
+    def test_dark_mode_rejects_non_boolean_values(self):
+        self.assertFalse(self.settings.set("dark_mode", "enabled"))
+        self.assertFalse(self.settings.get("dark_mode"))
+
     def test_invalid_mode_is_rejected_without_changing_current_mode(self):
         self.assertFalse(Services.set_performance_mode(self.services, "Unknown"))
         self.assertEqual(self.tabs.mode, "Balanced")
@@ -97,6 +107,34 @@ class PerformanceModePersistenceTests(unittest.TestCase):
 
         self.assertEqual(self.tabs.mode, "Performance")
         self.assertEqual(self.settings.get("performance_mode"), "Balanced")
+
+
+class AppearanceModeUiTests(unittest.TestCase):
+    def test_selecting_dark_mode_persists_and_updates_native_ui(self):
+        settings = mock.Mock()
+        settings.set.return_value = True
+        sidebar = mock.Mock()
+        toolbar = mock.Mock()
+        window = SimpleNamespace(
+            services=SimpleNamespace(settings=settings),
+            dark_mode=False,
+            setProperty=mock.Mock(),
+            setStyleSheet=mock.Mock(),
+            sidebar=sidebar,
+            toolbar=toolbar,
+            content_area=SimpleNamespace(autofill_offer=None),
+            tabs=SimpleNamespace(count=lambda: 0),
+            show_message=mock.Mock(),
+        )
+
+        OutFeraBrowser.set_dark_mode(window, True)
+
+        settings.set.assert_called_once_with("dark_mode", True)
+        self.assertTrue(window.dark_mode)
+        window.setProperty.assert_called_once_with("darkMode", True)
+        sidebar.set_dark_mode.assert_called_once_with(True)
+        toolbar.set_dark_mode.assert_called_once_with(True)
+        window.show_message.assert_called_once_with("Dark mode enabled")
 
 
 class PerformanceModeUiTests(unittest.TestCase):

@@ -12,14 +12,29 @@
             --muted: #656a73;
             --line: #e2e4e8;
             --accent: #2864dc;
+            --bg: #ffffff;
+            --card: #ffffff;
+            --hover: #f7f9fc;
+            --icon: #858b95;
             --page-gutter: 24px;
+        }
+        :root[data-theme="dark"] {
+            color-scheme: dark;
+            --text: #e8eaed;
+            --muted: #bdc1c6;
+            --line: #454a50;
+            --accent: #8ab4f8;
+            --bg: #202124;
+            --card: #292a2d;
+            --hover: #34363a;
+            --icon: #b7bec8;
         }
         * { box-sizing: border-box; }
         body {
             min-height: 100vh;
             margin: 0;
             padding: 48px var(--page-gutter);
-            background: #ffffff;
+            background: var(--bg);
             color: var(--text);
             font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
         }
@@ -56,7 +71,7 @@
             padding: 12px 14px;
             border: 1px solid var(--line);
             border-radius: 10px;
-            background: #fff;
+            background: var(--card);
             color: var(--text);
             font: inherit;
             font-weight: 600;
@@ -68,9 +83,9 @@
             width: 20px;
             height: 20px;
             flex: 0 0 20px;
-            color: #858b95;
+            color: var(--icon);
         }
-        button:hover { background: #f7f9fc; border-color: #b8c9ec; transform: translateX(2px); }
+        button:hover { background: var(--hover); border-color: #8ab4f8; transform: translateX(2px); }
         button:focus-visible { outline: 3px solid #a9c5ff; outline-offset: 2px; }
         .subitem { margin-left: 14px; width: calc(100% - 14px); }
         .about-link {
@@ -87,7 +102,7 @@
             text-decoration: none;
             transition: background .15s, border-color .15s, transform .15s;
         }
-        .about-link:hover { background: #f7f9fc; border-color: #b8c9ec; transform: translateX(2px); }
+        .about-link:hover { background: var(--hover); border-color: #8ab4f8; transform: translateX(2px); }
         .about-link:focus-visible { outline: 3px solid #a9c5ff; outline-offset: 2px; }
         #status { min-height: 20px; margin: 16px 0 0; color: var(--muted); font-size: 13px; }
         @media (max-width: 640px) {
@@ -132,6 +147,12 @@
                     <path d="m16 16 5 5"/>
                 </svg>
                 <span>Search Engine</span>
+            </button>
+            <button type="button" data-section="appearance">
+                <svg class="section-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                    <path d="M20.9 13A9 9 0 0 1 11 3.1 9 9 0 1 0 20.9 13Z"/>
+                </svg>
+                <span>Appearance</span>
             </button>
             <button type="button" data-section="homepage">
                 <svg class="section-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">

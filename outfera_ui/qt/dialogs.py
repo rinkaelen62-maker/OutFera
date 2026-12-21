@@ -17,7 +17,7 @@ from PySide6.QtWidgets import (
 )
 
 from ..contracts import DialogSpec
-from .theme import DIALOG_STYLE
+from .theme import dialog_style
 
 
 def show_dialog(parent: QWidget, spec: DialogSpec) -> str | None:
@@ -26,7 +26,7 @@ def show_dialog(parent: QWidget, spec: DialogSpec) -> str | None:
     dialog = QDialog(parent, Qt.WindowType.Dialog | Qt.WindowType.FramelessWindowHint)
     dialog.setObjectName("outferaDialog")
     dialog.setWindowTitle(spec.title)
-    dialog.setStyleSheet(DIALOG_STYLE)
+    dialog.setStyleSheet(dialog_style(parent.property("darkMode") is True))
     dialog.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
     dialog.setMinimumWidth(420)
     dialog.setMaximumWidth(560)

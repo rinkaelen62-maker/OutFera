@@ -15,10 +15,10 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from backend.pages import internal_page_url
+from backend.pages import internal_page_name, internal_page_url
 from backend.web import OutFeraPage
 from outfera_ui.qt.controls import ToggleSwitch
-from outfera_ui.qt.theme import SIDEBAR_STYLE
+from outfera_ui.qt.theme import sidebar_style
 
 
 SEARCH_SETTINGS_URL = "https://search.brave.com/settings"
@@ -29,7 +29,7 @@ class SettingsSidebar(QWidget):
         super().__init__(parent if parent is not None else main_window)
         self.main = main_window
         self.setObjectName("settingsSidebar")
-        self.setStyleSheet(SIDEBAR_STYLE)
+        self.setStyleSheet(sidebar_style(self.main.dark_mode))
         self.setMinimumWidth(1)
         self._section_pages = {}
         self._embedded_panel = None
@@ -57,6 +57,7 @@ class SettingsSidebar(QWidget):
         self._build_search_page()
         self._build_homepage_page()
         self._build_security_page()
+        self._build_appearance_page()
         self.stack.setCurrentWidget(self._section_pages["data"])
 
         self.refresh_search_engines()
@@ -172,6 +173,16 @@ class SettingsSidebar(QWidget):
         layout.addWidget(self.remove_domain_btn)
         layout.addStretch(1)
 
+    def _build_appearance_page(self):
+        layout = self._new_section("appearance", "Appearance")
+        self.dark_mode_toggle = ToggleSwitch("Dark mode")
+        self.dark_mode_toggle.toggled.connect(self.main.set_dark_mode)
+        layout.addWidget(self.dark_mode_toggle)
+        layout.addWidget(self._hint(
+            "Changes OutFera's interface and built-in pages. Websites keep their own appearance."
+        ))
+        layout.addStretch(1)
+
     @staticmethod
     def _hint(text):
         label = QLabel(text)
@@ -201,6 +212,7 @@ class SettingsSidebar(QWidget):
             "search": "Search Engine",
             "homepage": "Home Page",
             "security": "Security Settings",
+            "appearance": "Appearance",
         }[section]
 
     def _show_embedded_page(self, section):
@@ -220,6 +232,7 @@ class SettingsSidebar(QWidget):
                 False,
             )
             self._embedded_view.setPage(page)
+            self._embedded_view.loadFinished.connect(self._apply_embedded_page_theme)
             layout.addWidget(self._embedded_view, 1)
             self.stack.addWidget(self._embedded_panel)
 
@@ -250,6 +263,9 @@ class SettingsSidebar(QWidget):
         self.open_section("brave_search")
 
     def refresh_setting_toggles(self):
+        self.dark_mode_toggle.blockSignals(True)
+        self.dark_mode_toggle.setChecked(self.main.dark_mode)
+        self.dark_mode_toggle.blockSignals(False)
         self.carousel_toggle.blockSignals(True)
         self.carousel_toggle.setChecked(
             self.main.services.homepage.settings()["carousel_enabled"]
@@ -262,6 +278,19 @@ class SettingsSidebar(QWidget):
             switch.blockSignals(True)
             switch.setChecked(self.main.services.settings.get(key))
             switch.blockSignals(False)
+
+    def set_dark_mode(self, enabled):
+        self.setStyleSheet(sidebar_style(enabled))
+        self.refresh_setting_toggles()
+        if (
+            self._embedded_view is not None
+            and internal_page_name(self._embedded_view.url()) is not None
+        ):
+            self.main._apply_page_theme(self._embedded_view)
+
+    def _apply_embedded_page_theme(self, loaded):
+        if loaded and internal_page_name(self._embedded_view.url()) is not None:
+            self.main._apply_page_theme(self._embedded_view)
 
     def refresh_search_engines(self):
         current = self.main.services.search.default_id()

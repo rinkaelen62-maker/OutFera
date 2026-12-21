@@ -10,6 +10,15 @@
             color-scheme: light;
             --bg: #f5f5f7; --text: #1d1d1f;
             --muted: #6e6e73; --line: rgba(255, 255, 255, .64); --accent: #007aff;
+            --shortcut-bg: #f1f3f4; --shortcut-text: #5f6368;
+            --hover-bg: rgba(60, 64, 67, .08);
+        }
+        :root[data-theme="dark"] {
+            color-scheme: dark;
+            --bg: #202124; --text: #e8eaed;
+            --muted: #bdc1c6; --line: rgba(255, 255, 255, .16); --accent: #8ab4f8;
+            --shortcut-bg: #303134; --shortcut-text: #e8eaed;
+            --hover-bg: rgba(232, 234, 237, .12);
         }
         * { box-sizing: border-box; }
         body {
@@ -24,6 +33,9 @@
         #wallpaper[hidden] { display: none; }
         #wallpaper::after {
             content: ""; position: absolute; inset: 0; background: rgba(245, 245, 247, .18);
+        }
+        :root[data-theme="dark"] #wallpaper::after {
+            background: rgba(32, 33, 36, .44);
         }
         .wallpaper-image {
             position: absolute; inset: 0; width: 100%; height: 100%;
@@ -45,71 +57,43 @@
         }
         p.tagline { color: var(--muted); margin: 0 0 36px; font-size: 16px; }
         body.carousel-active p.tagline {
-            color: #111111; font-weight: 600;
+            color: var(--text); font-weight: 600;
             text-shadow: 0 1px 5px rgba(255, 255, 255, .9);
         }
+        :root[data-theme="dark"] body.carousel-active p.tagline {
+            text-shadow: 0 1px 5px rgba(0, 0, 0, .9);
+        }
         .grid {
-            display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 16px;
-            width: 100%; max-width: 640px;
+            display: grid; grid-template-columns: repeat(auto-fit, minmax(80px, 96px));
+            justify-content: center; gap: 8px; width: 100%; max-width: 520px;
         }
         .card {
-            position: relative; isolation: isolate; align-self: start;
-            aspect-ratio: 1;
-            background:
-                radial-gradient(120% 100% at 0% 0%, rgba(255, 255, 255, .62), transparent 62%),
-                radial-gradient(110% 100% at 100% 100%, rgba(157, 190, 239, .26), transparent 68%),
-                linear-gradient(135deg, rgba(255, 255, 255, .48), rgba(218, 232, 252, .22));
+            display: flex; flex-direction: column; align-items: center; justify-content: flex-start;
+            gap: 8px; min-height: 96px; padding: 8px 4px; border: 1px solid transparent;
+            border-radius: 10px; background: transparent;
             color: var(--text);
-            -webkit-backdrop-filter: blur(30px) saturate(185%);
-            backdrop-filter: blur(30px) saturate(185%);
-            text-decoration: none; font-weight: 500; font-size: 14px;
-            display: flex; flex-direction: column; align-items: center; justify-content: center;
-            gap: 12px; min-width: 0; padding: 16px 10px; border-radius: 14px;
-            border: 1px solid rgba(255, 255, 255, .72);
-            box-shadow:
-                0 10px 28px rgba(28, 44, 70, .16),
-                inset 0 1px 0 rgba(255, 255, 255, .86),
-                inset 0 -1px 0 rgba(134, 160, 197, .2);
-            overflow: hidden; text-align: center;
-            transition: transform .18s, background .18s, border-color .18s, box-shadow .18s;
+            text-decoration: none; font-size: 13px; font-weight: 400;
+            text-align: center; transition: background .15s;
         }
         .shortcut-icon {
             position: relative; display: grid; place-items: center;
-            width: 44px; height: 44px; flex: 0 0 44px;
-            border: 1px solid rgba(255, 255, 255, .8); border-radius: 13px;
-            background: rgba(255, 255, 255, .56); color: #536274;
-            box-shadow: 0 4px 12px rgba(28, 44, 70, .12);
-            font-size: 20px; font-weight: 700;
+            width: 48px; height: 48px; flex: 0 0 48px;
+            border-radius: 50%; background: var(--shortcut-bg); color: var(--shortcut-text);
+            font-size: 19px; font-weight: 500;
         }
         .shortcut-favicon {
             position: absolute; inset: 0; width: 100%; height: 100%;
-            padding: 9px; border-radius: inherit; background: rgba(255, 255, 255, .9);
-            object-fit: contain;
+            padding: 8px; border-radius: inherit; object-fit: contain;
         }
         .shortcut-name {
-            display: -webkit-box; max-width: 100%; overflow: hidden;
+            display: -webkit-box; max-width: 100%; overflow: hidden; color: inherit;
             -webkit-box-orient: vertical; -webkit-line-clamp: 2;
             line-height: 1.25; overflow-wrap: anywhere;
         }
-        .card::before {
-            content: ""; position: absolute; z-index: -1; inset: 0 0 38%;
-            border-radius: inherit;
-            background: linear-gradient(180deg, rgba(255, 255, 255, .62), rgba(255, 255, 255, .12) 72%, transparent);
-            pointer-events: none;
-        }
         .card:hover {
-            transform: translateY(-3px) scale(1.015);
-            background:
-                radial-gradient(120% 100% at 0% 0%, rgba(255, 255, 255, .76), transparent 62%),
-                radial-gradient(110% 100% at 100% 100%, rgba(157, 190, 239, .34), transparent 68%),
-                linear-gradient(135deg, rgba(255, 255, 255, .62), rgba(218, 232, 252, .32));
-            border-color: rgba(255, 255, 255, .92);
-            box-shadow:
-                0 14px 34px rgba(20, 32, 54, .22),
-                inset 0 1px 0 rgba(255, 255, 255, .96),
-                inset 0 -1px 0 rgba(134, 160, 197, .24);
-            color: var(--accent);
+            background: var(--hover-bg);
         }
+        .card:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
         #notice { color: var(--muted); font-size: 13px; margin-top: 24px; }
     </style>
 </head>

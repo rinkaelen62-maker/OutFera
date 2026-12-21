@@ -7,7 +7,7 @@ from PySide6.QtCore import QStandardPaths
 from PySide6.QtWebChannel import QWebChannel
 from PySide6.QtWebEngineCore import (
     QWebEngineDownloadRequest, QWebEngineNewWindowRequest, QWebEnginePage,
-    QWebEngineUrlRequestInfo, QWebEngineUrlRequestInterceptor,
+    QWebEngineSettings, QWebEngineUrlRequestInfo, QWebEngineUrlRequestInterceptor,
 )
 
 from .bridge import Bridge
@@ -112,6 +112,13 @@ class OutFeraPage(QWebEnginePage):
             if url.isLocalFile() and internal is None:
                 self._hooks.show_message("Blocked access to a file on this computer")
                 return False  # also covers files dragged onto a page
+            remote_access = getattr(
+                QWebEngineSettings.WebAttribute,
+                "LocalContentCanAccessRemoteUrls",
+                None,
+            )
+            if remote_access is not None:
+                self.settings().setAttribute(remote_access, internal == "home")
             # The bridge exists only while an internal data page is loading. Websites never see it.
             if self._channel is not None:
                 self.setWebChannel(self._channel if internal in self.DATA_PAGES else None)

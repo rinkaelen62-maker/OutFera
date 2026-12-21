@@ -29,7 +29,7 @@ from outfera_ui.qt.autofill import AutofillOffer
 from outfera_ui.qt.dialogs import show_dialog
 from outfera_ui.qt.menu import build_browser_menu
 from outfera_ui.qt.shortcuts import install_browser_shortcuts
-from outfera_ui.qt.theme import APP_STYLE
+from outfera_ui.qt.theme import app_style, dialog_style
 from outfera_ui.qt.tabs import BrowserTabs
 from outfera_ui.qt.toolbar import BrowserToolbar
 from sidebar import SettingsSidebar
@@ -51,7 +51,9 @@ class OutFeraBrowser(QMainWindow):
         self.services.hooks = self  # downloads, permissions and pop-ups report back to this window
         self.setWindowTitle(window_title())
         self.resize(1100, 760)
-        self.setStyleSheet(APP_STYLE)
+        self.dark_mode = self.services.settings.get("dark_mode")
+        self.setProperty("darkMode", self.dark_mode)
+        self.setStyleSheet(app_style(self.dark_mode))
 
         self._last_tab_id = None
         self._settings_sidebar_tab_id = None
@@ -118,6 +120,7 @@ class OutFeraBrowser(QMainWindow):
             self, actions, tuple(PERFORMANCE_MODES), self.services.tabs.mode,
         )
         self.toolbar = BrowserToolbar(self, self.address_placeholder(), menu)
+        self.toolbar.set_dark_mode(self.dark_mode)
         self.toolbar.back_requested.connect(self.go_back)
         self.toolbar.forward_requested.connect(self.go_forward)
         self.toolbar.reload_requested.connect(self.reload_page)
@@ -288,6 +291,30 @@ class OutFeraBrowser(QMainWindow):
             self.show_message("Privacy setting saved")
         else:
             self.show_warning("Settings", "Could not save this setting.")
+
+    def set_dark_mode(self, enabled):
+        if not self.services.settings.set("dark_mode", enabled):
+            self.show_warning("Appearance", "Could not save the appearance setting.")
+            self.sidebar.refresh_setting_toggles()
+            return
+        self.dark_mode = enabled
+        self.setProperty("darkMode", enabled)
+        self.setStyleSheet(app_style(enabled))
+        self.sidebar.set_dark_mode(enabled)
+        self.toolbar.set_dark_mode(enabled)
+        if self.content_area.autofill_offer is not None:
+            self.content_area.autofill_offer.setStyleSheet(dialog_style(enabled))
+        for index in range(self.tabs.count()):
+            browser = self.tabs.widget(index)
+            if internal_page_name(browser.url()) is not None:
+                self._apply_page_theme(browser)
+        self.show_message("Dark mode enabled" if enabled else "Dark mode disabled")
+
+    def _apply_page_theme(self, browser):
+        theme = "dark" if self.dark_mode else "light"
+        browser.page().runJavaScript(
+            f"document.documentElement.dataset.theme = '{theme}';"
+        )
 
     # ----------------------------------------------------------------- tabs
     def add_new_tab(self, qurl=None, is_incognito=False, background=False, blank=False):
@@ -473,6 +500,8 @@ class OutFeraBrowser(QMainWindow):
     def on_load_finished(self, browser, ok):
         self.services.record_visit(browser.title(), url_to_str(browser.url()), browser.is_incognito, ok)
         if ok:
+            if internal_page_name(browser.url()) is not None:
+                self._apply_page_theme(browser)
             self._schedule_autofill_scan(browser)
 
     def on_url_changed(self, browser):
@@ -557,6 +586,7 @@ class OutFeraBrowser(QMainWindow):
             return
         self._autofill_scan_tokens.pop(browser.tab_id, None)
         offer = AutofillOffer(browser.url().host(), entries)
+        offer.setStyleSheet(dialog_style(self.dark_mode))
         self._autofill_offer_browser = browser
         self._autofill_offer_url = page_url
         offer.fill_requested.connect(

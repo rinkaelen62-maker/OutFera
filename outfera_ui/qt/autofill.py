@@ -12,7 +12,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from .theme import DIALOG_STYLE
+from .theme import dialog_style
 
 
 class AutofillOffer(QWidget):
@@ -23,7 +23,7 @@ class AutofillOffer(QWidget):
         super().__init__(parent)
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
         self.setFixedWidth(360)
-        self.setStyleSheet(DIALOG_STYLE)
+        self.setStyleSheet(dialog_style(self.window().property("darkMode") is True))
 
         outer_layout = QVBoxLayout(self)
         outer_layout.setContentsMargins(10, 10, 10, 10)
@@ -52,10 +52,6 @@ class AutofillOffer(QWidget):
 
         self.account_combo = QComboBox()
         self.account_combo.setAccessibleName("Saved account")
-        self.account_combo.setStyleSheet(
-            "QComboBox { background: rgba(255,255,255,155); color: #111827; "
-            "border: 1px solid rgba(239,247,255,190); border-radius: 7px; padding: 7px; }"
-        )
         for entry in entries:
             label = entry["username"] or entry["site"] or "Saved account"
             self.account_combo.addItem(label, entry["id"])
